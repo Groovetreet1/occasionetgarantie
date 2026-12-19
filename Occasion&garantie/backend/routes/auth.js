@@ -17,7 +17,7 @@ const { logVendorAction } = require('../services/tracker');
 
 const router = express.Router();
 
-const resetCodes = new Map();
+const passwordReset = require('../services/passwordReset');
 const phoneChangeCodes = new Map();
 const CODE_EXPIRY = 15 * 60 * 1000;
 const CLIENT_URL = process.env.CLIENT_URL || 'https://www.occasionetgarantie.store';
@@ -663,19 +663,20 @@ function checkResetThrottle(normId) {
   return checkWindowThrottle(resetThrottle, normId, RESET_REQUEST_LIMIT, RESET_REQUEST_WINDOW);
 }
 
-function checkResetCode(entry, key, code) {
+async function checkResetCode(entry, key, code) {
   if (!entry) return { status: 400, message: 'Aucun code demande pour cet identifiant.' };
   if (Date.now() > entry.expiresAt) {
-    resetCodes.delete(key);
+    await passwordReset.del(key);
     return { status: 400, message: 'Code expire. Veuillez refaire une demande.' };
   }
   if (entry.code !== code) {
-    entry.attempts = (entry.attempts || 0) + 1;
-    if (entry.attempts >= MAX_RESET_ATTEMPTS) {
-      resetCodes.delete(key);
+    const attempts = (entry.attempts || 0) + 1;
+    await passwordReset.bumpAttempts(key, attempts);
+    if (attempts >= MAX_RESET_ATTEMPTS) {
+      await passwordReset.del(key);
       return { status: 400, message: 'Trop de tentatives. Demandez un nouveau code.' };
     }
-    const left = MAX_RESET_ATTEMPTS - entry.attempts;
+    const left = MAX_RESET_ATTEMPTS - attempts;
     return { status: 400, message: `Code incorrect. Il vous reste ${left} tentative${left > 1 ? 's' : ''}.` };
   }
   return null;
@@ -702,7 +703,7 @@ router.post('/forgot-password', [
       const genericMsg = 'Si ce compte existe, vous recevrez un code de vérification.';
       if (users.length === 0) return res.json({ message: genericMsg, identifier, sentVia: method === 'sms' ? 'sms' : 'email' });
       const code = crypto.randomInt(100000, 999999).toString();
-      resetCodes.set(identifier, { code, userId: users[0].id, expiresAt: Date.now() + CODE_EXPIRY, attempts: 0 });
+      await passwordReset.set(identifier, { code, userId: users[0].id, expiresAt: Date.now() + CODE_EXPIRY, attempts: 0 });
       const resetLink = `${CLIENT_URL}/reset-password?identifier=${encodeURIComponent(identifier)}&code=${code}`;
       // Choix utilisateur: sms force l'envoi par SMS, sinon email (fallback SMS si echec)
       if (method === 'sms') {
@@ -784,8 +785,7 @@ router.post('/forgot-password', [
     const code = crypto.randomInt(100000, 999999).toString();
     const key = inputDigits + '-' + targetId;
     const entry = { code, userId: targetId, expiresAt: Date.now() + CODE_EXPIRY, attempts: 0 };
-    resetCodes.set(key, entry);
-    resetCodes.set(inputDigits, entry);
+    await passwordReset.set(key, entry, inputDigits);
 
     try {
       await sms.sendOtp(target.phone, `Occasion & Garantie : code de reinitialisation ${code}. Valable 15 min.`);
@@ -819,8 +819,8 @@ router.post('/verify-reset-code', [
     const { identifier, code, userId } = req.body;
     const normId = identifier.includes('@') ? identifier : identifier.replace(/\D/g, '');
     const key = userId ? normId + '-' + userId : normId;
-    const entry = resetCodes.get(key);
-    const codeErr = checkResetCode(entry, key, code);
+    const entry = await passwordReset.get(key);
+    const codeErr = await checkResetCode(entry, key, code);
     if (codeErr) return res.status(codeErr.status).json({ message: codeErr.message });
 
     res.json({ message: 'Code verifie.', valid: true, identifier, userId: entry.userId });
@@ -838,14 +838,14 @@ router.post('/reset-password', [
     const { identifier, code, newPassword, userId } = req.body;
     const normId = identifier.includes('@') ? identifier : identifier.replace(/\D/g, '');
     const key = userId ? normId + '-' + userId : normId;
-    const entry = resetCodes.get(key);
-    const codeErr = checkResetCode(entry, key, code);
+    const entry = await passwordReset.get(key);
+    const codeErr = await checkResetCode(entry, key, code);
     if (codeErr) return res.status(codeErr.status).json({ message: codeErr.message });
 
     const hashed = await bcrypt.hash(newPassword, 10);
     try { await pool.query('ALTER TABLE users ADD COLUMN token_version INT DEFAULT 0'); } catch {}
     await pool.query('UPDATE users SET password = ?, token_version = COALESCE(token_version, 0) + 1 WHERE id = ?', [hashed, entry.userId]);
-    resetCodes.delete(key);
+    await passwordReset.del(key);
 
     res.json({ message: 'Mot de passe reinitialise avec succes.' });
   } catch (err) {
