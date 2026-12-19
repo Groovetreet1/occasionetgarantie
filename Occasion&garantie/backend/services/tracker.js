@@ -135,6 +135,28 @@ async function resolveIp(ip, force) {
   return def;
 }
 
+// Reverse-geocoding depuis les coordonnees GPS de l'appareil (prioritaire sur l'IP).
+// Nominatim (OpenStreetMap) : gratuit, sans cle. User-Agent obligatoire.
+async function resolveCoords(lat, lng) {
+  const def = { city: null, region: null, country: null };
+  if (lat == null || lng == null) return def;
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&accept-language=fr&zoom=12`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch(url, { signal: controller.signal, headers: { 'User-Agent': 'Occasion-Garantie/1.0 (contact-occasionetgarantie@proton.me)' } });
+    clearTimeout(timer);
+    if (!res.ok) return def;
+    const j = await res.json();
+    const a = j.address || {};
+    return {
+      city: a.city || a.town || a.village || a.municipality || a.county || null,
+      region: a.state || a.region || null,
+      country: a.country || null,
+    };
+  } catch { return def; }
+}
+
 async function ensureTables() {
   try { await pool.query('ALTER TABLE vendor_activity_log ADD COLUMN details TEXT DEFAULT NULL'); } catch (e) { if (e.errno !== 1060 && e.code !== 'ER_DUP_FIELDNAME') {} }
   try { await pool.query('ALTER TABLE vendor_activity_log ADD COLUMN product_id INT DEFAULT NULL'); } catch (e) { if (e.errno !== 1060 && e.code !== 'ER_DUP_FIELDNAME') {} }
@@ -161,12 +183,18 @@ async function logVendorAction({ userId, action, ip, userAgent, productId, detai
       [userId, action, ip, userAgent || null, productId || null, details || null, latitude || null, longitude || null]
     );
     const logId = result.insertId;
+    const hasGps = latitude != null && longitude != null;
 
-    resolveIp(ip).then(async (info) => {
+    Promise.all([resolveIp(ip), hasGps ? resolveCoords(latitude, longitude) : Promise.resolve(null)]).then(async ([info, geo]) => {
       try {
+        // Si l'appareil a fourni son GPS, la ville/region/pays viennent du GPS (vraie position),
+        // sinon on retombe sur la geolocalisation IP (position de l'operateur).
+        const city = geo?.city || info.city;
+        const region = geo?.region || info.region;
+        const country = geo?.country || info.country;
         await pool.query(
           `UPDATE vendor_activity_log SET isp = ?, city = ?, region = ?, country = ?, is_vpn = ?, is_datacenter = ?, latitude = COALESCE(latitude, ?), longitude = COALESCE(longitude, ?) WHERE id = ?`,
-          [info.isp, info.city, info.region, info.country, info.isVpn ? 1 : 0, info.isDatacenter ? 1 : 0, info.latitude, info.longitude, logId]
+          [info.isp, city, region, country, info.isVpn ? 1 : 0, info.isDatacenter ? 1 : 0, info.latitude, info.longitude, logId]
         );
 
         if (info.isVpn) {
@@ -267,4 +295,4 @@ async function logVendorAction({ userId, action, ip, userAgent, productId, detai
   }
 }
 
-module.exports = { ensureTables, logVendorAction, resolveIp, fetchJson };
+module.exports = { ensureTables, logVendorAction, resolveIp, resolveCoords, fetchJson };

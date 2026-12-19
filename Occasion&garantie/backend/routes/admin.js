@@ -1073,6 +1073,30 @@ router.get('/vendor-logs', authenticate, adminOnly, requireVendorLogsAccess, asy
   }
 });
 
+// Met a jour la localisation d'un log avec le GPS de l'appareil (remplace l'IP).
+router.post('/vendor-logs/location', authenticate, adminOnly, requireVendorLogsAccess, async (req, res) => {
+  try {
+    const { latitude, longitude, logId } = req.body || {};
+    const lat = parseFloat(latitude);
+    const lng = parseFloat(longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return res.status(400).json({ message: 'Coordonnees GPS invalides.' });
+    }
+    const { resolveCoords } = require('../services/tracker');
+    const geo = await resolveCoords(lat, lng);
+    let where = 'user_id = ?';
+    const params = [req.user.id];
+    if (logId) { where = 'id = ?'; params[0] = Number(logId); }
+    const [r] = await pool.query(
+      `UPDATE vendor_activity_log SET latitude = ?, longitude = ?, city = COALESCE(?, city), region = COALESCE(?, region), country = COALESCE(?, country) WHERE ${where} ORDER BY id DESC LIMIT 1`,
+      [lat, lng, geo.city, geo.region, geo.country, ...params]
+    );
+    res.json({ message: 'Localisation mise a jour.', changed: r.affectedRows, city: geo.city, region: geo.region, country: geo.country });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 // Removed debug endpoint
 
 router.post('/vendor-logs/reindex', authenticate, adminOnly, requireVendorLogsAccess, async (req, res) => {

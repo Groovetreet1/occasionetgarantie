@@ -31,6 +31,7 @@ export default function AdminVendorLogs() {
   const [expanded, setExpanded] = useState(null);
   const [reindexing, setReindexing] = useState(false);
   const [reindexMsg, setReindexMsg] = useState('');
+  const [locating, setLocating] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [leafletError, setLeafletError] = useState(false);
   const [page, setPage] = useState(1);
@@ -216,6 +217,35 @@ export default function AdminVendorLogs() {
     setTimeout(() => setReindexMsg(''), 6000);
   };
 
+  const useMyLocation = async () => {
+    if (locating) return;
+    if (!navigator.geolocation) {
+      setReindexMsg('Géolocalisation non disponible sur cet appareil.');
+      return;
+    }
+    setLocating(true);
+    setReindexMsg('');
+    try {
+      const pos = await new Promise((res, rej) =>
+        navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 })
+      );
+      const res = await api.post('/admin/vendor-logs/location', {
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+      });
+      setReindexMsg(`Position de l'appareil enregistrée${res.data.city ? ` — ${res.data.city}` : ''}.`);
+      setPage(1);
+      load();
+    } catch (e) {
+      if (e?.code === 1) setReindexMsg('Autorisation de localisation refusée par le navigateur.');
+      else if (e?.code === 3) setReindexMsg('Localisation trop lente. Réessayez.');
+      else setReindexMsg(`Échec: ${e.response?.data?.message || e.message}`);
+    } finally {
+      setLocating(false);
+      setTimeout(() => setReindexMsg(''), 8000);
+    }
+  };
+
   const formatDate = (d) => new Date(d).toLocaleString('fr-FR', {
     day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
   });
@@ -316,6 +346,9 @@ export default function AdminVendorLogs() {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             {reindexMsg && <span style={{ fontSize: '12px', color: reindexMsg.startsWith(t('admin.reindexError')) ? '#ef4444' : '#10b981' }}>{reindexMsg}</span>}
+            <button onClick={useMyLocation} disabled={locating} className="btn btn-outline" style={{ fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <FiMapPin size={14} className={locating ? 'spin' : ''} /> {locating ? 'Localisation…' : "Position de cet appareil"}
+            </button>
             <button onClick={reindex} disabled={reindexing} className="btn btn-ghost" style={{ fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <FiRefreshCw size={14} className={reindexing ? 'spin' : ''} /> {reindexing ? t('admin.analyzing') : t('admin.reanalyze')}
             </button>
