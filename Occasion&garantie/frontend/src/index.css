@@ -2683,18 +2683,29 @@ select.form-control, .form-group select { cursor: pointer; appearance: auto; }
 [data-theme="dark"] .audio-speed-btn { background: rgba(255,255,255,0.15); color: var(--text-primary); }
 .audio-speed-btn:hover { background: var(--gradient); color: #000; }
 .audio-track {
-  flex: 1; height: 6px; border-radius: 999px; background: rgba(0,0,0,0.12); cursor: pointer;
-  overflow: hidden; position: relative;
+  flex: 1; height: 7px; border-radius: 999px; background: rgba(0,0,0,0.12); cursor: pointer;
+  position: relative; min-width: 40px;
 }
+.audio-track:hover { background: rgba(0,0,0,0.18); }
 [data-theme="dark"] .audio-track { background: rgba(255,255,255,0.2); }
+[data-theme="dark"] .audio-track:hover { background: rgba(255,255,255,0.28); }
 .audio-track-fill {
   height: 100%; background: var(--gradient); border-radius: 999px;
   transition: width 0.1s linear;
 }
-.audio-time { font-size: 11px; font-weight: 700; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.audio-time-total { opacity: 0.6; }
+.audio-track-thumb {
+  position: absolute; top: 50%; width: 11px; height: 11px; border-radius: 50%;
+  background: var(--primary); border: 2px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,0.25);
+  transform: translate(-50%, -50%); transition: left 0.1s linear; opacity: 0; pointer-events: none;
+}
+.audio-track:hover .audio-track-thumb { opacity: 1; }
+.audio-time { font-size: 11px; font-weight: 700; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 30px; text-align: center; }
+.audio-time-total { opacity: 0.75; }
+.audio-time-sep { font-size: 10px; color: var(--text-muted); opacity: 0.6; }
+.audio-player-error { opacity: 0.65; }
 .audio-player-preview { flex: 1; }
-.audio-player-preview .audio-track { height: 8px; }
+.audio-player-preview .audio-track { height: 9px; }
+.audio-play-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
 
 @media (max-width: 768px) {
   .messenger-sidebar { width: 100%; min-width: 100%; }
