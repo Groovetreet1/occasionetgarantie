@@ -2702,6 +2702,15 @@ select.form-control, .form-group select { cursor: pointer; appearance: auto; }
 .audio-time { font-size: 11px; font-weight: 700; color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 30px; text-align: center; }
 .audio-time-total { opacity: 0.75; }
 .audio-time-sep { font-size: 10px; color: var(--text-muted); opacity: 0.6; }
+.audio-download-btn {
+  flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border);
+  background: var(--bg-card); color: var(--primary); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.audio-download-btn:hover { background: var(--primary); color: #000; transform: translateY(-1px); }
+.audio-download-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+[data-theme="dark"] .audio-download-btn { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.15); }
 .audio-player-error { opacity: 0.65; }
 .audio-player-preview { flex: 1; }
 .audio-player-preview .audio-track { height: 9px; }
@@ -2713,8 +2722,9 @@ select.form-control, .form-group select { cursor: pointer; appearance: auto; }
   .audio-player-message { min-width: 0; max-width: min(72vw, 300px); width: 100%; }
   .audio-play-btn { width: 30px; height: 30px; }
   .audio-play-btn svg { width: 13px; height: 13px; }
-  .audio-speed-desktop { display: none; }
-  .audio-track { height: 6px; min-width: 28px; }
+  .audio-speed-btn { min-width: 34px; padding: 3px 6px; font-size: 10px; }
+  .audio-download-btn { width: 26px; height: 26px; }
+  .audio-track { height: 6px; min-width: 24px; }
   .audio-time { font-size: 10px; min-width: 26px; }
   .audio-time-sep { font-size: 9px; }
   .messenger-msg-audio { max-width: 88%; }

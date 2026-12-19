@@ -36,5 +36,6 @@
     pause: 'Pause',
     play: 'Play',
     speed: 'Vitesse de lecture',
+    downloadAudio: 'Télécharger le son',
   },
 };

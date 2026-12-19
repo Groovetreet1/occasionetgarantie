@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { FiPlay, FiPause, FiVolume2 } from 'react-icons/fi';
+import { FiPlay, FiPause, FiVolume2, FiDownload } from 'react-icons/fi';
 import { useLanguage } from '../context/LanguageContext';
 
 const RATES = [1, 1.25, 1.5, 2, 0.75, 0.5];
@@ -24,6 +24,7 @@ export default function AudioPlayer({ src, duration, size = 'message' }) {
   const [mediaDuration, setMediaDuration] = useState(Number(duration) > 0 ? Number(duration) : 0);
   const [rate, setRate] = useState(1);
   const [error, setError] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   // Durée totale réelle de CE fichier : metadata audio en priorité,
   // sinon la durée stockée en DB (fallback). Affichage en `x/X`.
@@ -96,7 +97,30 @@ export default function AudioPlayer({ src, duration, size = 'message' }) {
     }
   };
 
-  // Progression basée sur la durée max (60s) : le curseur reflète le temps écoulé / 60
+  // Télécharge / copie le fichier audio sur l'appareil
+  const downloadAudio = async () => {
+    if (!src || downloading) return;
+    setDownloading(true);
+    try {
+      const res = await fetch(src);
+      if (!res.ok) throw new Error('download failed');
+      const blob = await res.blob();
+      const ext = (blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `message-vocal-${Date.now()}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      // Fallback : ouvre le fichier dans un onglet si le fetch est bloqué (CORS)
+      window.open(src, '_blank', 'noopener,noreferrer');
+    } finally { setDownloading(false); }
+  };
+
+  // Progression basée sur la durée réelle du fichier
   const progress = total > 0 ? Math.min(100, (current / total) * 100) : 0;
 
   return (
@@ -118,9 +142,13 @@ export default function AudioPlayer({ src, duration, size = 'message' }) {
         <div className="audio-track-fill" style={{ width: `${progress}%` }} />
         <span className="audio-track-thumb" style={{ left: `${progress}%` }} />
       </div>
-      <button type="button" className="audio-speed-btn audio-speed-desktop"
+      <button type="button" className="audio-speed-btn"
         onClick={() => setRate((r) => RATES[(RATES.indexOf(r) + 1) % RATES.length])}
         title={t('messenger.speed')}>{rate}x</button>
+      <button type="button" className="audio-download-btn" onClick={downloadAudio} disabled={downloading || error}
+        title={t('messenger.downloadAudio') || 'Télécharger le son'} aria-label={t('messenger.downloadAudio') || 'Télécharger le son'}>
+        <FiDownload size={14} />
+      </button>
       <span className="audio-time">{fmt(current)}</span>
       <span className="audio-time-sep">/</span>
       <span className="audio-time audio-time-total">{fmt(total)}</span>
