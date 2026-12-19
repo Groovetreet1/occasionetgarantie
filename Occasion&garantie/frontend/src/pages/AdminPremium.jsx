@@ -17,12 +17,19 @@ export default function AdminPremium() {
   const [rejectModal, setRejectModal] = useState(null);
   const [confirmTarget, setConfirmTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [preview, setPreview] = useState(null);
   const [success, setSuccess] = useState(null);
 
   const flashSuccess = (kind) => {
     setSuccess(kind);
     setTimeout(() => setSuccess(null), 1600);
   };
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') setPreview(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     api.get('/admin/premium-payments')
@@ -133,9 +140,9 @@ export default function AdminPremium() {
                     </td>
                     <td style={{ padding: '12px 8px' }}>
                       {p.screenshot ? (
-                        <a href={p.screenshot.startsWith('http') ? p.screenshot : `${API_BASE}/uploads/premium/${p.screenshot}`} target="_blank" rel="noopener noreferrer" className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: '12px' }}>
+                        <button type="button" onClick={() => setPreview(p.screenshot.startsWith('http') ? p.screenshot : `${API_BASE}/uploads/premium/${p.screenshot}`)} className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: '12px' }}>
                           <FiEye size={14} /> {t('admin.view')}
-                        </a>
+                        </button>
                       ) : (
                         <span style={{ color: 'var(--text-muted)' }}><FiX size={14} /></span>
                       )}
@@ -176,6 +183,24 @@ export default function AdminPremium() {
           </div>
         )}
       </div>
+
+      {preview && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 100001,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: 'rgba(0,0,0,0.75)', padding: '20px'
+        }} onClick={() => setPreview(null)}>
+          <button type="button" onClick={() => setPreview(null)} aria-label="Fermer" style={{
+            position: 'absolute', top: 20, right: 24, width: 40, height: 40,
+            borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,0.15)',
+            color: '#fff', fontSize: 24, cursor: 'pointer', lineHeight: 1
+          }}>×</button>
+          <img src={preview} alt="Quittance" onClick={e => e.stopPropagation()} style={{
+            maxWidth: 'min(92vw, 900px)', maxHeight: '88vh', objectFit: 'contain',
+            borderRadius: 12, background: '#fff', boxShadow: '0 24px 80px rgba(0,0,0,0.4)'
+          }} />
+        </div>
+      )}
 
       {rejectModal && (
         <div style={{
