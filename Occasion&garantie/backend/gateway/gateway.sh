@@ -6,7 +6,7 @@
 # ============================================================
 set -u
 
-API_URL="${API_URL:-https://occasionetgarantie.store/api/sms-gateway}"
+API_URL="${API_URL:-https://www.occasionetgarantie.store/api/sms-gateway}"
 GATEWAY_KEY="81c4c4845fac1e13d63715f98cf242abeeab4f226b84f5fe7556bc3767b3d792"
 DEVICE_ID="${DEVICE_ID:-$(getprop ro.product.model 2>/dev/null | tr ' ' '-')}"
 INTERVAL="${INTERVAL:-5}"
