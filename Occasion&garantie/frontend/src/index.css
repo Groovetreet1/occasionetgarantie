@@ -2707,6 +2707,26 @@ select.form-control, .form-group select { cursor: pointer; appearance: auto; }
 .audio-player-preview .audio-track { height: 9px; }
 .audio-play-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
 
+/* Audio player — version compacte sur telephone */
+@media (max-width: 640px) {
+  .audio-player { gap: 6px; padding: 5px 9px; border-radius: 999px; }
+  .audio-player-message { min-width: 0; max-width: min(72vw, 300px); width: 100%; }
+  .audio-play-btn { width: 30px; height: 30px; }
+  .audio-play-btn svg { width: 13px; height: 13px; }
+  .audio-speed-desktop { display: none; }
+  .audio-track { height: 6px; min-width: 28px; }
+  .audio-time { font-size: 10px; min-width: 26px; }
+  .audio-time-sep { font-size: 9px; }
+  .messenger-msg-audio { max-width: 88%; }
+  .messenger-audio-row { gap: 4px; }
+  .messenger-recording { gap: 6px; padding: 6px 8px; }
+  .messenger-rec-stop, .messenger-rec-cancel { width: 34px; height: 34px; }
+  .messenger-rec-hint { font-size: 11px; }
+  .messenger-rec-timer { font-size: 12px; }
+  .messenger-input-bar { padding: 10px 12px; gap: 6px; }
+  .messenger-mic-btn, .messenger-send-btn { width: 38px; height: 38px; }
+}
+
 @media (max-width: 768px) {
   .messenger-sidebar { width: 100%; min-width: 100%; }
   .messenger-sidebar.messenger-hide-mobile { display: none; }
