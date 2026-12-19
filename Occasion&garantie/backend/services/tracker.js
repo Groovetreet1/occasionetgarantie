@@ -86,8 +86,8 @@ async function resolveIp(ip, force) {
       city: json.city || json.location?.city || null,
       region: json.regionName || json.location?.state || null,
       country: json.country || json.location?.country || null,
-      latitude: json.location?.latitude ?? json.latitude ?? null,
-      longitude: json.location?.longitude ?? json.longitude ?? null,
+      latitude: json.location?.latitude ?? json.latitude ?? json.lat ?? null,
+      longitude: json.location?.longitude ?? json.longitude ?? json.lon ?? null,
       isVpn: !!(json.is_vpn || json.is_proxy || json.is_tor),
       isDatacenter: !!(json.is_datacenter || json.company?.type === 'hosting'),
     };

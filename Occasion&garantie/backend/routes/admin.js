@@ -27,13 +27,16 @@ function receiveBulkFile(req, res) {
   });
 }
 
-// ---- Monitoring stockage Oracle (collecteur host -> stats/system.json) ----
+// ---- Monitoring serveur (Render) : stats du processus + base de donnees ----
 router.get('/system/storage', authenticate, adminOnly, async (req, res) => {
   try {
-    let host = null;
-    try {
-      host = JSON.parse(fs.readFileSync('/srv/app/stats/system.json', 'utf8'));
-    } catch {}
+    const os = require('os');
+    const memTotal = os.totalmem();
+    const memFree = os.freemem();
+    const memUsed = memTotal - memFree;
+    const load = os.loadavg().map((x) => Number(x.toFixed(2)));
+
+    // Taille de la DB + tables principales (compteurs utiles pour l'admin)
     let db = null;
     try {
       const [[s]] = await pool.query(
@@ -46,6 +49,25 @@ router.get('/system/storage', authenticate, adminOnly, async (req, res) => {
     } catch (e) {
       db = { error: e.message };
     }
+
+    // Infos sur l'environnement Render (ou Node generique)
+    const host = {
+      at: new Date().toISOString(),
+      platform: process.env.RENDER ? 'render' : 'node',
+      region: process.env.RENDER_REGION || null,
+      service: process.env.RENDER_SERVICE_NAME || null,
+      node: process.version,
+      uptime_s: Math.floor(process.uptime()),
+      mem: { total: memTotal, used: memUsed, free: memFree },
+      load: load.join(' / '),
+      cpu_count: os.cpus().length,
+      hostname: os.hostname(),
+      // Champs conserves pour compatibilite avec l'UI (pas de disque mesurable sur Render)
+      disk: { used: null, size: null, avail: null, pct: null },
+      uploads_bytes: 0,
+      backups: { count: 0, bytes: 0, last: null },
+      containers: [],
+    };
     res.json({ host, db });
   } catch (err) {
     res.status(500).json({ message: 'Erreur serveur.' });

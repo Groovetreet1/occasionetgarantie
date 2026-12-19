@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { FiArrowLeft, FiHardDrive, FiDatabase, FiImage, FiArchive, FiCpu, FiRefreshCw, FiBox } from 'react-icons/fi';
+import { FiArrowLeft, FiHardDrive, FiDatabase, FiImage, FiCpu, FiRefreshCw, FiBox } from 'react-icons/fi';
 import api from '../api/axios';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -90,12 +90,16 @@ export default function AdminStorage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
             <div style={card}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                <FiHardDrive size={18} style={{ color: 'var(--primary)' }} />
-                <strong>{t('admin.storageDisk')}</strong>
+                <FiBox size={18} style={{ color: 'var(--primary)' }} />
+                <strong>Environnement</strong>
               </div>
-              <div style={{ fontSize: 22, fontWeight: 800 }}>{host ? fmtBytes(host.disk.used) : '-'} <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-muted)' }}>/ {host ? fmtBytes(host.disk.size) : '-'}</span></div>
-              <Bar pct={diskPct} />
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>{t('admin.storageFree', { free: host ? fmtBytes(host.disk.avail) : '-' })}</div>
+              <div style={{ fontSize: 22, fontWeight: 800 }}>{host?.platform || '-'}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.8 }}>
+                {host?.service && <div>Service : <strong>{host.service}</strong></div>}
+                {host?.region && <div>Région : <strong>{host.region}</strong></div>}
+                <div>Node : <strong>{host?.node || '-'}</strong></div>
+                <div>CPU : <strong>{host?.cpu_count || '-'} cœurs</strong></div>
+              </div>
             </div>
 
             <div style={card}>
@@ -116,11 +120,11 @@ export default function AdminStorage() {
 
             <div style={card}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                <FiArchive size={18} style={{ color: '#059669' }} />
-                <strong>{t('admin.storageBackups')}</strong>
+                <FiCpu size={18} style={{ color: '#8b5cf6' }} />
+                <strong>Load (1/5/15 min)</strong>
               </div>
-              <div style={{ fontSize: 22, fontWeight: 800 }}>{host ? host.backups.count : '-'} <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-muted)' }}>{host ? fmtBytes(host.backups.bytes) : ''}</span></div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>{host?.backups?.last || t('admin.storageNoData')}</div>
+              <div style={{ fontSize: 18, fontWeight: 800, fontFamily: 'monospace' }}>{host?.load || '-'}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>Charge moyenne du serveur</div>
             </div>
 
             <div style={card}>
@@ -130,24 +134,9 @@ export default function AdminStorage() {
               </div>
               <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 2 }}>
                 <div>RAM: <strong>{host ? `${fmtBytes(host.mem.used)} / ${fmtBytes(host.mem.total)} (${memPct}%)` : '-'}</strong></div>
+                <Bar pct={memPct} />
                 <div>Uptime: <strong>{host ? fmtUptime(host.uptime_s) : '-'}</strong></div>
-                <div>Load: <strong style={{ fontFamily: 'monospace' }}>{host?.load || '-'}</strong></div>
-              </div>
-            </div>
-
-            <div style={{ ...card, gridColumn: '1 / -1' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                <FiBox size={18} style={{ color: 'var(--primary)' }} />
-                <strong>{t('admin.storageContainers')}</strong>
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {(host?.containers || []).map((c) => (
-                  <span key={c.name} style={{ fontSize: 12, fontWeight: 600, background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: 999, padding: '5px 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: c.status.toLowerCase().includes('up') ? '#10b981' : '#ef4444' }} />
-                    {c.name} · {c.status}
-                  </span>
-                ))}
-                {(!host || !host.containers?.length) && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t('admin.storageNoData')}</span>}
+                <div>Hôte: <strong style={{ fontFamily: 'monospace', fontSize: 11 }}>{host?.hostname || '-'}</strong></div>
               </div>
             </div>
           </div>
