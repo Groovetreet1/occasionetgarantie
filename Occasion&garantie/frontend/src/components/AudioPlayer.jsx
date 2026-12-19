@@ -3,7 +3,6 @@ import { FiPlay, FiPause, FiVolume2 } from 'react-icons/fi';
 import { useLanguage } from '../context/LanguageContext';
 
 const RATES = [1, 1.25, 1.5, 2, 0.75, 0.5];
-export const MAX_AUDIO_SECONDS = 60; // durée max autorisée par message vocal
 
 // Un seul audio joue à la fois dans la messagerie.
 const activePlayers = new Set();
@@ -15,7 +14,7 @@ function fmt(s) {
   return `${m}:${String(sec).padStart(2, '0')}`;
 }
 
-export default function AudioPlayer({ src, duration, size = 'message', maxDuration = MAX_AUDIO_SECONDS }) {
+export default function AudioPlayer({ src, duration, size = 'message' }) {
   const { t } = useLanguage();
   const audioRef = useRef(null);
   const trackRef = useRef(null);
@@ -26,8 +25,9 @@ export default function AudioPlayer({ src, duration, size = 'message', maxDurati
   const [rate, setRate] = useState(1);
   const [error, setError] = useState(false);
 
-  // La durée totale affichée = durée MAX autorisée (jamais la durée du fichier)
-  const total = Number(maxDuration) > 0 ? Number(maxDuration) : (mediaDuration || 0);
+  // Durée totale réelle de CE fichier : metadata audio en priorité,
+  // sinon la durée stockée en DB (fallback). Affichage en `x/X`.
+  const total = mediaDuration > 0 ? mediaDuration : (Number(duration) > 0 ? Number(duration) : 0);
 
   useEffect(() => {
     selfRef.current = { pause: () => { const a = audioRef.current; if (a && !a.paused) a.pause(); } };
