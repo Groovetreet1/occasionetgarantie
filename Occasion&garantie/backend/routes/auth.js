@@ -10,7 +10,7 @@ const fs = require('fs');
 const { body, validationResult } = require('express-validator');
 const pool = require('../config/db');
 const { authenticate } = require('../middleware/auth');
-const gomobile = require('../services/gomobile');
+const sms = require('../services/sms');
 const { send, verification, reset } = require('../emails');
 const { upload: cloudUpload } = require('../services/uploader');
 const { logVendorAction } = require('../services/tracker');
@@ -51,6 +51,31 @@ function generateCode() {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
+function generateReferralCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = 'OG';
+  for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+async function ensureReferralCode(userId) {
+  try { await pool.query("ALTER TABLE users ADD COLUMN referral_code VARCHAR(20) DEFAULT NULL"); } catch {}
+  try { await pool.query("ALTER TABLE users ADD COLUMN referred_by INT DEFAULT NULL"); } catch {}
+  const [rows] = await pool.query('SELECT referral_code FROM users WHERE id = ?', [userId]);
+  if (rows.length && rows[0].referral_code) return rows[0].referral_code;
+  for (let i = 0; i < 10; i++) {
+    const code = generateReferralCode();
+    try {
+      await pool.query('UPDATE users SET referral_code = ? WHERE id = ? AND (referral_code IS NULL OR referral_code = "")', [code, userId]);
+      const [check] = await pool.query('SELECT referral_code FROM users WHERE id = ?', [userId]);
+      if (check.length && check[0].referral_code === code) return code;
+    } catch {}
+  }
+  const fallback = 'OG' + String(userId) + Math.floor(Math.random() * 90 + 10);
+  try { await pool.query('UPDATE users SET referral_code = ? WHERE id = ?', [fallback, userId]); } catch {}
+  return fallback;
+}
+
 router.post('/signup', [
   body('fullName').trim().notEmpty().withMessage('Le nom complet est requis.'),
   body('email').isEmail().withMessage('Email invalide.').normalizeEmail(),
@@ -58,9 +83,12 @@ router.post('/signup', [
   body('phone').trim().notEmpty().withMessage('Le numéro de téléphone est requis.'),
   body('verificationMethod').isIn(['email', 'sms']).withMessage('Methode de verification invalide.'),
   body('termsAccepted').isBoolean().withMessage('Vous devez accepter les conditions generales.'),
+  body('referralCode').optional({ checkFalsy: true }).trim(),
+  body('ref').optional({ checkFalsy: true }).trim(),
 ], validate, async (req, res) => {
   try {
-    const { fullName, email, password, phone, role, storeName, verificationMethod, termsAccepted } = req.body;
+    const { fullName, email, password, phone, role, storeName, verificationMethod, termsAccepted, referralCode, ref } = req.body;
+    const refCode = (referralCode || ref || '').trim().toUpperCase();
     if (!termsAccepted) return res.status(400).json({ message: 'Vous devez accepter les conditions generales.' });
     const [existing] = await pool.query('SELECT id FROM users WHERE email = ?', [email]);
     if (existing.length > 0) {
@@ -76,10 +104,20 @@ router.post('/signup', [
     const userRole = (role === 'seller') ? 'seller' : 'client';
 
     try { await pool.query('ALTER TABLE users ADD COLUMN verification_method VARCHAR(10) DEFAULT \'sms\''); } catch {}
+    try { await pool.query("ALTER TABLE users ADD COLUMN referral_code VARCHAR(20) DEFAULT NULL"); } catch {}
+    try { await pool.query("ALTER TABLE users ADD COLUMN referred_by INT DEFAULT NULL"); } catch {}
+
+    let referrerId = null;
+    if (refCode) {
+      try {
+        const [refs] = await pool.query('SELECT id FROM users WHERE referral_code = ?', [refCode]);
+        if (refs.length > 0) referrerId = refs[0].id;
+      } catch {}
+    }
 
     const [result] = await pool.query(
-      'INSERT INTO users (full_name, email, password, phone, phone_verified, verification_token, verification_expires, role, store_name, terms_accepted, verification_method) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [fullName, email, hashed, phone, false, code, expiresAt, userRole, (role === 'seller' && storeName) ? storeName : null, true, verificationMethod]
+      'INSERT INTO users (full_name, email, password, phone, phone_verified, verification_token, verification_expires, role, store_name, terms_accepted, verification_method, referred_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [fullName, email, hashed, phone, false, code, expiresAt, userRole, (role === 'seller' && storeName) ? storeName : null, true, verificationMethod, referrerId]
     );
 
     if (verificationMethod === 'email') {
@@ -92,7 +130,7 @@ router.post('/signup', [
       } catch (mailErr) {
         console.error('Email failed, trying SMS:', mailErr.message);
         try {
-          await gomobile.sendSms(phone, `Votre code de verification Occasion & Garantie : ${code}`);
+          await sms.sendOtp(phone, `Occasion & Garantie : code de verification ${code}`);
         } catch (smsErr2) {
           console.error('SMS also failed:', smsErr2.message);
           await pool.query('DELETE FROM users WHERE id = ?', [result.insertId]);
@@ -101,7 +139,7 @@ router.post('/signup', [
       }
     } else {
       try {
-        await gomobile.sendSms(phone, `Votre code de verification Occasion & Garantie : ${code}`);
+        await sms.sendOtp(phone, `Occasion & Garantie : code de verification ${code}`);
       } catch (smsErr) {
         console.error('SMS failed, trying email:', smsErr.message);
         try {
@@ -116,6 +154,16 @@ router.post('/signup', [
           return res.status(500).json({ message: 'Impossible d\'envoyer le code de verification. Reessayez plus tard.' });
         }
       }
+    }
+
+    if (referrerId) {
+      try {
+        await pool.query('UPDATE users SET credit_balance = COALESCE(credit_balance, 0) + 100 WHERE id = ?', [referrerId]);
+        await pool.query('INSERT INTO credit_transactions (user_id, type, amount, description) VALUES (?, ?, ?, ?)', [referrerId, 'bonus', 100, `Bonus parrainage : inscription via votre code (${refCode})`]);
+        try {
+          await pool.query('INSERT INTO notifications (user_id, type, title, message, link) VALUES (?, ?, ?, ?, ?)', [referrerId, 'referral_bonus', 'Bonus parrainage', 'Félicitations ! Une inscription a été réalisée avec votre code de parrainage. +100 crédits ajoutés à votre solde.', '/seller']);
+        } catch {}
+      } catch (e) { console.log('Referral bonus skipped:', e.message); }
     }
 
     res.status(201).json({
@@ -176,7 +224,7 @@ router.post('/resend-code', [
       } catch (mailErr) {
         console.error('Email failed, trying SMS:', mailErr.message);
         try {
-          await gomobile.sendSms(user.phone, `Votre code de verification Occasion & Garantie : ${code}`);
+          await sms.sendOtp(user.phone, `Occasion & Garantie : code de verification ${code}`);
         } catch (smsErr2) {
           console.error('SMS also failed:', smsErr2.message);
           return res.status(500).json({ message: 'Impossible d\'envoyer le code. Reessayez plus tard.' });
@@ -184,7 +232,7 @@ router.post('/resend-code', [
       }
     } else {
       try {
-        await gomobile.sendSms(user.phone, `Votre code de verification Occasion & Garantie : ${code}`);
+        await sms.sendOtp(user.phone, `Occasion & Garantie : code de verification ${code}`);
       } catch (smsErr) {
         console.error('SMS failed, trying email:', smsErr.message);
         try {
@@ -549,7 +597,7 @@ router.post('/send-phone-code', authenticate, [
     phoneChangeCodes.set(req.user.id, { code, newPhone, expiresAt: Date.now() + CODE_EXPIRY });
 
     try {
-      await gomobile.sendSms(newPhone, `Votre code de verification Occasion & Garantie : ${code}. Valable 15 min.`);
+      await sms.sendOtp(newPhone, `Occasion & Garantie : code de verification ${code}. Valable 15 min.`);
     } catch (smsErr) {
       console.error('SMS send failed:', smsErr.message);
     }
@@ -662,10 +710,20 @@ router.post('/forgot-password', [
           return res.json({ message: genericMsg, identifier, sentVia: 'sms' });
         }
         try {
-          await gomobile.sendSms(users[0].phone, `Votre code de reinitialisation Occasion & Garantie : ${code}. Valable 15 min.`);
+          await sms.sendOtp(users[0].phone, `Occasion & Garantie : code de reinitialisation ${code}. Valable 15 min.`);
         } catch (smsErr) {
-          console.error('SMS reset failed:', smsErr.message);
-          return res.json({ message: genericMsg, identifier, sentVia: 'sms' });
+          console.error('SMS reset failed, trying email:', smsErr.message);
+          try {
+            await send({
+              to: identifier,
+              subject: 'Votre code de réinitialisation - Occasion & Garantie',
+              html: reset({ code, userName: users[0].full_name, resetLink }),
+            });
+            return res.json({ message: genericMsg, identifier, sentVia: 'email' });
+          } catch (mailErr) {
+            console.error('Email reset fallback failed:', mailErr.message);
+            return res.json({ message: genericMsg, identifier, sentVia: 'sms' });
+          }
         }
         return res.json({ message: genericMsg, identifier, sentVia: 'sms' });
       }
@@ -684,7 +742,7 @@ router.post('/forgot-password', [
           return res.json({ message: genericMsg, identifier, sentVia: 'email' });
         }
         try {
-          await gomobile.sendSms(users[0].phone, `Votre code de reinitialisation Occasion & Garantie : ${code}. Valable 15 min.`);
+          await sms.sendOtp(users[0].phone, `Occasion & Garantie : code de reinitialisation ${code}. Valable 15 min.`);
         } catch (smsErr) {
           console.error('SMS fallback also failed:', smsErr.message);
           return res.json({ message: genericMsg, identifier, sentVia: 'email' });
@@ -730,9 +788,20 @@ router.post('/forgot-password', [
     resetCodes.set(inputDigits, entry);
 
     try {
-      await gomobile.sendSms(target.phone, `Votre code de reinitialisation Occasion & Garantie : ${code}. Valable 15 min.`);
+      await sms.sendOtp(target.phone, `Occasion & Garantie : code de reinitialisation ${code}. Valable 15 min.`);
     } catch (smsErr) {
-      console.error('SMS send failed:', smsErr.message);
+      console.error('SMS send failed, trying email fallback:', smsErr.message);
+      if (target.email) {
+        try {
+          await send({
+            to: target.email,
+            subject: 'Votre code de réinitialisation - Occasion & Garantie',
+            html: reset({ code, userName: target.full_name, resetLink: `${CLIENT_URL}/reset-password?identifier=${encodeURIComponent(identifier)}&code=${code}` }),
+          });
+        } catch (mailErr) {
+          console.error('Email fallback also failed:', mailErr.message);
+        }
+      }
     }
 
     res.json({ message: 'Si un compte est associe a ce numero, vous recevrez un code par SMS.', identifier });
@@ -797,7 +866,7 @@ router.post('/upgrade-seller', authenticate, async (req, res) => {
     sellerUpgradeCodes.set(req.user.id, { code, expiresAt });
 
     try {
-      await gomobile.sendSms(users[0].phone, `Code verification vendeur Occasion & Garantie : ${code}`);
+      await sms.sendOtp(users[0].phone, `Occasion & Garantie : code de verification vendeur ${code}`);
     } catch (smsErr) {
       console.log('SMS upgrade failed:', smsErr.message);
     }
@@ -915,6 +984,17 @@ router.post('/upload-credit-screenshot', authenticate, creditUpload.single('scre
     } catch (notifErr) { console.error('Admin email failed:', notifErr.message); }
 
     res.json({ message: 'Screenshot envoye. En attente de confirmation par l\'administrateur.' });
+  } catch (err) {
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+});
+
+router.get('/my-referral', authenticate, async (req, res) => {
+  try {
+    const code = await ensureReferralCode(req.user.id);
+    const clientUrl = process.env.CLIENT_URL || 'https://www.occasionetgarantie.store';
+    const link = `${clientUrl}/parrainage/${encodeURIComponent(code)}`;
+    res.json({ code, link, rewardCredits: 100 });
   } catch (err) {
     res.status(500).json({ message: 'Erreur serveur.' });
   }

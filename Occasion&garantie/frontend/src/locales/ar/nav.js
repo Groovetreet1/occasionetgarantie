@@ -29,5 +29,9 @@
     empty: 'لا توجد منتجات في هذه الفئة',
     toProducts: 'إلى المنتجات',
     themeTitle: 'اختر خلفية',
+    referralBanner: 'اربح 100 رصيد عن كل تسجيل يتم عبر رابط الإحالة الخاص بك.',
+    referralCopy: 'نسخ الرابط',
+    referralCopied: 'تم نسخ الرابط!',
+    referralCode: 'الرمز',
   },
 };

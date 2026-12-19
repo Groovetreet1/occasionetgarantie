@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { FiUser, FiLogOut, FiSettings, FiChevronDown, FiSmartphone, FiMonitor, FiHeadphones, FiTablet, FiShoppingBag, FiTrendingUp, FiStar, FiMessageCircle, FiPackage, FiBell, FiTrash2, FiAlertTriangle, FiShield } from 'react-icons/fi';
+import { FiUser, FiLogOut, FiSettings, FiChevronDown, FiSmartphone, FiMonitor, FiHeadphones, FiTablet, FiShoppingBag, FiTrendingUp, FiStar, FiMessageCircle, FiPackage, FiBell, FiTrash2, FiAlertTriangle, FiShield, FiCopy, FiGift, FiCreditCard } from 'react-icons/fi';
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
@@ -60,6 +60,9 @@ export default function Navbar() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [showCleanConfirm, setShowCleanConfirm] = useState(false);
   const notifRef = useRef(null);
+  const [referral, setReferral] = useState(null);
+  const [refCopied, setRefCopied] = useState(false);
+  const [creditBalance, setCreditBalance] = useState(null);
 
   useEffect(() => {
     if (!user) return;
@@ -70,6 +73,59 @@ export default function Navbar() {
     const interval = setInterval(fetchNotifs, 15000);
     return () => clearInterval(interval);
   }, [user]);
+
+  useEffect(() => {
+    if (!user || user.role !== 'seller') { setReferral(null); return; }
+    api.get('/auth/my-referral').then(r => setReferral(r.data)).catch(() => {});
+  }, [user?.id, user?.role]);
+
+  useEffect(() => {
+    if (!user || user.role !== 'seller') { setCreditBalance(null); return; }
+    let cancelled = false;
+    const fetchCredits = () => api.get('/auth/my-credits').then(r => { if (!cancelled) setCreditBalance(r.data.credit_balance ?? 0); }).catch(() => {});
+    fetchCredits();
+    const interval = setInterval(fetchCredits, 30000);
+    return () => { cancelled = true; clearInterval(interval); };
+  }, [user?.id, user?.role]);
+
+  useEffect(() => {
+    const base = 70;
+    const setBase = () => document.documentElement.style.setProperty('--nav-height', base + 'px');
+    if (!(user?.role === 'seller' && referral)) {
+      setBase();
+      return () => setBase();
+    }
+    const navEl = navRef.current;
+    if (!navEl) {
+      document.documentElement.style.setProperty('--nav-height', (window.innerWidth <= 600 ? 138 : 106) + 'px');
+      return () => setBase();
+    }
+    const update = () => {
+      const h = Math.ceil(navEl.getBoundingClientRect().height || base);
+      document.documentElement.style.setProperty('--nav-height', h + 'px');
+    };
+    update();
+    let ro;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(update);
+      ro.observe(navEl);
+    }
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      if (ro) ro.disconnect();
+      setBase();
+    };
+  }, [user?.role, referral]);
+
+  const copyReferral = async () => {
+    if (!referral?.link) return;
+    try { await navigator.clipboard.writeText(referral.link); } catch {
+      const ta = document.createElement('textarea'); ta.value = referral.link; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+    }
+    setRefCopied(true);
+    setTimeout(() => setRefCopied(false), 2000);
+  };
 
   useEffect(() => {
     const handle = (e) => {
@@ -119,6 +175,18 @@ export default function Navbar() {
         animate={{ y: 0 }}
         transition={{ duration: 0.4, ease: 'easeOut' }}
       >
+        {user?.role === 'seller' && referral && (
+          <div className="navbar-referral-banner" style={{ background: 'linear-gradient(90deg, rgba(147,197,114,0.18), rgba(147,197,114,0.08))', borderBottom: '1px solid rgba(147,197,114,0.35)', color: 'var(--text-primary)', fontSize: 12, padding: '6px 16px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap', textAlign: 'center' }}>
+            <FiGift size={14} style={{ color: '#76A85A', flexShrink: 0 }} />
+            <Link to="/seller/referral" style={{ color: 'inherit', textDecoration: 'none', fontWeight: 600 }}>
+              {t('nav.referralBanner')}
+            </Link>
+            <span style={{ fontWeight: 700, color: '#76A85A' }}>{t('nav.referralCode')}: {referral.code}</span>
+            <button onClick={copyReferral} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(118,168,90,0.45)', background: 'var(--bg-card, #fff)', color: '#5C8A43', borderRadius: 999, padding: '3px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+              <FiCopy size={12} /> {refCopied ? t('nav.referralCopied') : t('nav.referralCopy')}
+            </button>
+          </div>
+        )}
         <div className="navbar-inner">
           <Link to="/" className="navbar-logo">
             <img src="/logo.png" alt="Occasion & Garantie" className="navbar-logo-img" />
@@ -147,7 +215,7 @@ export default function Navbar() {
                     transition={{ duration: 0.15 }}
                   >
                     <Link to="/products" onClick={() => setProdsOpen(false)}>{t('nav.allProducts')}</Link>
-                    <Link to="/boutique" onClick={() => setProdsOpen(false)} style={{ color: '#d97706', fontWeight: 600 }}>
+                    <Link to="/boutique" onClick={() => setProdsOpen(false)} style={{ color: '#76A85A', fontWeight: 600 }}>
                       <FiShield size={14} /> {t('nav.officialStore')}
                     </Link>
                     <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
@@ -180,8 +248,14 @@ export default function Navbar() {
           </div>
 
           <div className="navbar-actions">
-            <ThemeToggle />
-            <LanguageToggle />
+            {!user && <ThemeToggle />}
+            {!user && <LanguageToggle />}
+            {user?.role === 'seller' && creditBalance !== null && (
+              <Link to="/seller" className="navbar-credit-badge" title={t('seller.creditBalance') || 'Solde crédits'} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 999, background: 'rgba(147,197,114,0.12)', border: '1px solid rgba(147,197,114,0.35)', color: '#5C8A43', fontSize: 12, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>
+                <FiCreditCard size={14} />
+                <span>{Number(creditBalance).toLocaleString('fr-FR')} <span style={{ fontWeight: 600, opacity: 0.9 }}>{t('seller.credits') || 'crédits'}</span></span>
+              </Link>
+            )}
             {user && (
               <div className="navbar-notif" ref={notifRef}>
                 <button className="navbar-notif-btn" onClick={openNotifs} aria-label="Notifications">
@@ -268,6 +342,14 @@ export default function Navbar() {
                         </div>
                       </div>
                       <div className="navbar-user-card-divider" />
+                      <div style={{ padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                        <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>{t('nav.themeTitle') || 'Thème & langue'}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <LanguageToggle />
+                          <ThemeToggle />
+                        </div>
+                      </div>
+                      <div className="navbar-user-card-divider" />
                       <NavLink to="/profile" onClick={() => setDropdownOpen(false)}>
                         <FiUser size={14} /> {t('nav.myProfile')}
                       </NavLink>
@@ -344,7 +426,7 @@ export default function Navbar() {
           );
         })}
         <Link to="/products" onClick={closeMenu} style={{ display: 'block', fontSize: 14, padding: '10px', opacity: 0.6, fontWeight: 500, textAlign: 'center' }}>{t('nav.allProducts')} {dir === 'rtl' ? '←' : '→'}</Link>
-        <Link to="/boutique" onClick={closeMenu} style={{ display: 'block', fontSize: 14, padding: '10px', fontWeight: 600, color: '#d97706', textAlign: 'center' }}>
+        <Link to="/boutique" onClick={closeMenu} style={{ display: 'block', fontSize: 14, padding: '10px', fontWeight: 600, color: '#76A85A', textAlign: 'center' }}>
           <FiShield size={14} style={{ verticalAlign: 'middle', marginInlineEnd: 4 }} /> {t('nav.officialStore')}
         </Link>
         <NavLink to="/about" onClick={closeMenu}>{t('nav.about')}</NavLink>
@@ -361,6 +443,11 @@ export default function Navbar() {
         <div className="navbar-mobile-divider" />
         {user ? (
           <>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '8px 10px' }}>
+              <LanguageToggle />
+              <ThemeToggle />
+            </div>
+            <div className="navbar-mobile-divider" />
             <NavLink to="/profile" onClick={closeMenu}><FiUser size={14} /> {t('nav.myProfile')}</NavLink>
             {user.role !== 'admin' && (
               <>
