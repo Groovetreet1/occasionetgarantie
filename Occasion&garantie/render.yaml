@@ -35,3 +35,7 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+      - key: HTTPSMS_API_KEY
+        sync: false
+      - key: HTTPSMS_FROM
+        sync: false

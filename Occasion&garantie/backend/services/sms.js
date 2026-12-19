@@ -1,11 +1,13 @@
 // Facade SMS : choisit le fournisseur selon SMS_PROVIDER
 //   - "gateway"  : telephone Android + SIM (gratuit, auto-heberge)  <-- defaut conseille
 //   - "gomobile" : API GoMobile (payant)
+//   - "httpsms"  : httpSMS ( telephone Android + API cloud, cle + numero dans env )
 // Deux interrupteurs admin (table app_settings) :
 //   - sms_enabled      : coupe TOUS les SMS
 //   - otp_sms_enabled  : coupe uniquement les codes de verification par SMS
 const gateway = require('./smsGateway');
 const gomobile = require('./gomobile');
+const httpsms = require('./httpsms');
 const settings = require('./settings');
 
 const BRAND = 'Occasion & Garantie';
@@ -41,6 +43,9 @@ async function sendSms(phone, message, opts = {}) {
   const text = withBrand(message);
   if (provider() === 'gateway') {
     return gateway.enqueueAndWait(phone, text, opts.source);
+  }
+  if (provider() === 'httpsms') {
+    return httpsms.sendSms(phone, text);
   }
   return gomobile.sendSms(phone, text);
 }
