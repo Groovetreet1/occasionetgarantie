@@ -93,7 +93,17 @@ router.post('/contact', async (req, res) => {
     try {
       const [adminRow] = await pool.query("SELECT email FROM users WHERE role = 'admin'");
       if (adminRow.length > 0 && adminRow[0].email) {
-        const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"></head><body style="margin:0;padding:0;font-family:Arial,sans-serif;background:#f8f9fc"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:40px 16px"><tr><td align="center"><table role="presentation" width="100%" style="max-width:480px;background:#fff;border-radius:12px;padding:32px"><tr><td><h1 style="font-size:18px;color:#1e293b;margin:0 0 16px">Nouveau contact Boutique Officielle</h1><p style="font-size:14px;color:#64748b;margin:0 0 8px"><strong>Client :</strong> ${name}</p><p style="font-size:14px;color:#64748b;margin:0 0 8px"><strong>Telephone :</strong> ${phone}</p><p style="font-size:14px;color:#64748b;margin:0 0 8px"><strong>Produit :</strong> ${productName || rows[0].name} (${rows[0].price} DH)</p><p style="font-size:14px;color:#64748b;margin:0 0 8px"><strong>Message :</strong> ${message || 'Aucun message'}</p><hr style="border:none;border-top:1px solid #eee;margin:20px 0"><p style="font-size:12px;color:#888;">Boutique Officielle - Occasion &amp; Garantie</p></td></tr></table></td></tr></table></body></html>`;
+        const html = emails.notification({
+          title: 'Nouveau contact Boutique Officielle',
+          intro: 'Un client a envoyé une demande depuis la Boutique Officielle.',
+          rows: [
+            { label: 'Client', value: name },
+            { label: 'Téléphone', value: phone },
+            { label: 'Produit', value: (productName || rows[0].name) + ' (' + rows[0].price + ' DH)' },
+            { label: 'Message', value: message || 'Aucun message' },
+          ],
+          badge: 'Boutique Officielle',
+        });
         await emails.send({ to: adminRow[0].email, subject: `Nouveau contact Boutique: ${name} - ${productName || rows[0].name}`, html });
       }
     } catch (notifErr) { console.error('Store contact email failed:', notifErr.message); }

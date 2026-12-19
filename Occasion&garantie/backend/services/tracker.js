@@ -202,7 +202,13 @@ async function logVendorAction({ userId, action, ip, userAgent, productId, detai
                   await emails.send({
                     to: u.email,
                     subject: 'Compte vendeur definitivement suspendu - VPN persistant',
-                    html: `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"></head><body style="margin:0;padding:0;font-family:Arial,sans-serif;background:#f8f9fc"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:40px 16px"><tr><td align="center"><table role="presentation" width="100%" style="max-width:480px;background:#fff;border-radius:12px;padding:32px"><tr><td><h1 style="font-size:20px;color:#dc2626;margin:0 0 12px">Compte definitivement suspendu</h1><p style="font-size:14px;color:#64748b;margin:0 0 16px">Bonjour <strong>${store}</strong>,</p><p style="font-size:14px;color:#64748b;margin:0 0 12px">Votre compte vendeur a ete <strong>definitivement suspendu</strong> apres 4 detections VPN aujourd hui.</p><p style="font-size:14px;color:#64748b;margin:0 0 16px">L utilisation repetitive de VPN malgre les avertissements constitue une violation de nos conditions d utilisation.</p><p style="font-size:14px;color:#64748b;margin:0 0 20px">Pour contester cette decision, contactez <strong>contact-occasionetgarantie@proton.me</strong>.</p><hr style="border:none;border-top:1px solid #eee;margin:20px 0"><p style="font-size:12px;color:#888;">Cet email est automatique.</p></td></tr></table></td></tr></table></body></html>`,
+                    html: emails.notification({
+                      title: 'Compte définitivement suspendu',
+                      intro: `Bonjour ${store}, votre compte vendeur a été définitivement suspendu après 4 détections VPN aujourd’hui.`,
+                      rows: [{ label: 'Motif', value: 'Usage répété du VPN malgré les avertissements' }],
+                      note: 'Pour contester cette décision, contactez contact-occasionetgarantie@proton.me.',
+                      badge: 'Sécurité',
+                    }),
                   });
                 } catch (e) { console.error('VPN 4-strike email failed:', e.message); }
                 return;
@@ -215,7 +221,13 @@ async function logVendorAction({ userId, action, ip, userAgent, productId, detai
                   await emails.send({
                     to: u.email,
                     subject: 'Compte vendeur suspendu temporairement - VPN detecte a 3 reprises',
-                    html: `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"></head><body style="margin:0;padding:0;font-family:Arial,sans-serif;background:#f8f9fc"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:40px 16px"><tr><td align="center"><table role="presentation" width="100%" style="max-width:480px;background:#fff;border-radius:12px;padding:32px"><tr><td><h1 style="font-size:20px;color:#dc2626;margin:0 0 12px">Compte suspendu temporairement</h1><p style="font-size:14px;color:#64748b;margin:0 0 16px">Bonjour <strong>${store}</strong>,</p><p style="font-size:14px;color:#64748b;margin:0 0 12px">Votre compte vendeur a ete suspendu pour <strong>1 heure</strong> car nous avons detecte l utilisation d un VPN a 3 reprises aujourd hui.</p><p style="font-size:13px;color:#64748b;margin:0 0 16px">Pour des raisons de securite, l utilisation de VPN est interdite sur notre plateforme. Vous pourrez vous reconnecter apres 1 heure.</p><p style="font-size:13px;color:#64748b;margin:0 0 20px">Attention : si vous utilisez encore un VPN, votre compte sera definitivement suspendu.</p><hr style="border:none;border-top:1px solid #eee;margin:20px 0"><p style="font-size:12px;color:#888;">Cet email est automatique.</p></td></tr></table></td></tr></table></body></html>`,
+                    html: emails.notification({
+                      title: 'Compte suspendu temporairement',
+                      intro: `Bonjour ${store}, votre compte vendeur a été suspendu pour 1 heure suite à 3 detections VPN aujourd’hui.`,
+                      rows: [{ label: 'Durée', value: '1 heure' }, { label: 'Motif', value: 'VPN détecté à 3 reprises' }],
+                      note: 'Vous pourrez vous reconnecter après 1 heure. Attention : une nouvelle détection entraînera une suspension définitive.',
+                      badge: 'Sécurité',
+                    }),
                   });
                 } catch (e) { console.error('VPN 3-strike email failed:', e.message); }
                 return;
@@ -234,7 +246,7 @@ async function logVendorAction({ userId, action, ip, userAgent, productId, detai
                   await emails.send({
                     to: u.email,
                     subject: '2eme alerte - Desactivez votre VPN',
-                    html: `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"></head><body style="margin:0;padding:0;font-family:Arial,sans-serif;background:#f8f9fc"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:40px 16px"><tr><td align="center"><table role="presentation" width="100%" style="max-width:480px;background:#fff;border-radius:12px;padding:32px"><tr><td><h1 style="font-size:20px;color:#dc2626;margin:0 0 12px">2eme alerte VPN</h1><p style="font-size:14px;color:#64748b;margin:0 0 12px">Bonjour <strong>${store}</strong>,</p><p style="font-size:14px;color:#64748b;margin:0 0 12px">Nous avons detecte une connexion VPN pour la <strong>2eme fois</strong> aujourd hui.</p><p style="font-size:14px;color:#dc2626;margin:0 0 16px"><strong>Attention :</strong> Si cela se reproduit une 3eme fois, votre compte sera automatiquement suspendu pour 1 heure.</p><p style="font-size:13px;color:#64748b;margin:0 0 20px">Veuillez desactiver votre VPN immédiatement.</p><hr style="border:none;border-top:1px solid #eee;margin:20px 0"><p style="font-size:12px;color:#888;">Cet email est automatique.</p></td></tr></table></td></tr></table></body></html>`,
+                    html: emails.notification({ title: '2ᵉ alerte — désactivez votre VPN', intro: `Bonjour ${store}, nous avons détecté une connexion VPN pour la 2ᵉ fois aujourd’hui.`, note: 'Attention : si cela se reproduit une 3ᵉ fois, votre compte sera automatiquement suspendu pour 1 heure. Veuillez désactiver votre VPN immédiatement.', badge: 'Sécurité' }),
                   });
                 } catch (e) { console.error('VPN 2nd alert email failed:', e.message); }
               }

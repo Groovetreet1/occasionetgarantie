@@ -3,6 +3,7 @@ const verification = require('./verification');
 const reset = require('./reset');
 const creditConfirmed = require('./credit-confirmed');
 const newsletter = require('./newsletter');
+const notification = require('./notification');
 const messageLogs = require('../services/messageLogs');
 
 const FROM = 'Occasion & Garantie <contact@contact.occasionetgarantie.store>';
@@ -34,4 +35,4 @@ async function send({ to, subject, html, source }) {
   }
 }
 
-module.exports = { send, verification, reset, creditConfirmed, newsletter };
+module.exports = { send, verification, reset, creditConfirmed, newsletter, notification };

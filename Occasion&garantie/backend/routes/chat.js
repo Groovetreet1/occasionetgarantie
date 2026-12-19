@@ -99,15 +99,19 @@ router.post('/conversations', authenticate, async (req, res) => {
           const sellerLabel = String(conv.product_name || '#' + sellerId).replace(/[<>]/g, '');
           const buyerName = String(buyer.fullName || buyer.full_name || 'Inconnu').replace(/[<>]/g, '');
           const buyerEmail = String(buyer.email || '').replace(/[<>]/g, '');
-          const msg = "Nouveau message recu sur un compte vendeur gere.<br><br>" +
-            "<strong>Vendeur :</strong> " + sellerLabel + "<br>" +
-            "<strong>Client :</strong> " + buyerName + " (" + buyerEmail + ")<br>" +
-            "<strong>Message :</strong> (aucun message pour l'instant, conversation ouverte)<br><br>" +
-            "Connectez-vous au compte vendeur pour repondre.";
           await emails.send({
             to: adminRows[0].email,
             subject: 'Nouvelle conversation - Compte vendeur',
-            html: '<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:20px"><h2>Nouvelle conversation</h2>' + msg + '</div>'
+            html: emails.notification({
+              title: 'Nouvelle conversation',
+              intro: 'Un client a ouvert une conversation sur un compte vendeur géré.',
+              rows: [
+                { label: 'Vendeur', value: sellerLabel },
+                { label: 'Client', value: buyerName + ' (' + buyerEmail + ')' },
+              ],
+              note: 'Connectez-vous au compte vendeur pour répondre.',
+              cta: { href: 'https://www.occasionetgarantie.store/messenger/' + conv.id, label: 'Voir la conversation' },
+            })
           });
         }
       }
@@ -286,16 +290,15 @@ router.post('/conversations/:id/messages', authenticate, async (req, res) => {
           await emails.send({
             to: adminRows[0].email,
             subject: 'Nouveau message pour ' + sellerName,
-            html: '<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:20px">' +
-              '<h2 style="color:#3b82f6;">Nouveau message recu</h2>' +
-              '<div style="background:#f8fafc;padding:16px;border-radius:8px;margin:12px 0">' +
-              '<p><strong>Vendeur :</strong> ' + sellerName + ' (' + safeEmail + ')</p>' +
-              '<p><strong>Produit :</strong> ' + safeProduct + '</p>' +
-              '<p><strong>Message :</strong><br><em>' + safeText + '</em></p>' +
-              '</div>' +
-              '<p><a href="https://www.occasionetgarantie.store/messenger/' + conv.id + '" style="display:inline-block;background:#3b82f6;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none">Voir la conversation</a></p>' +
-              '<p style="font-size:12px;color:#888;margin-top:16px">Connectez-vous au compte vendeur pour repondre.</p>' +
-              '</div>'
+            html: emails.notification({
+              title: 'Nouveau message reçu',
+              rows: [
+                { label: 'Vendeur', value: sellerName + ' (' + safeEmail + ')' },
+                { label: 'Produit', value: safeProduct },
+                { label: 'Message', value: safeText },
+              ],
+              cta: { href: 'https://www.occasionetgarantie.store/messenger/' + conv.id, label: 'Voir la conversation' },
+            })
           });
         }
       }
@@ -356,15 +359,15 @@ router.post('/conversations/:id/audio', authenticate, audioUpload.single('audio'
           await emails.send({
             to: adminRows[0].email,
             subject: 'Nouveau message vocal pour ' + sellerName,
-            html: '<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:20px">' +
-              '<h2 style="color:#3b82f6;">Nouveau message vocal recu</h2>' +
-              '<div style="background:#f8fafc;padding:16px;border-radius:8px;margin:12px 0">' +
-              '<p><strong>Vendeur :</strong> ' + sellerName + ' (' + safeEmail + ')</p>' +
-              '<p><strong>Produit :</strong> ' + safeProduct + '</p>' +
-              '<p><strong>Type :</strong> Message vocal (à écouter dans la messagerie)</p>' +
-              '</div>' +
-              '<p><a href="https://www.occasionetgarantie.store/messenger/' + conv.id + '" style="display:inline-block;background:#3b82f6;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none">Voir la conversation</a></p>' +
-              '</div>'
+            html: emails.notification({
+              title: 'Nouveau message vocal reçu',
+              rows: [
+                { label: 'Vendeur', value: sellerName + ' (' + safeEmail + ')' },
+                { label: 'Produit', value: safeProduct },
+                { label: 'Type', value: 'Message vocal — à écouter dans la messagerie' },
+              ],
+              cta: { href: 'https://www.occasionetgarantie.store/messenger/' + conv.id, label: 'Voir la conversation' },
+            })
           });
         }
       }

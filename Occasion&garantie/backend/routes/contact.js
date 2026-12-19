@@ -102,7 +102,18 @@ router.post('/', async (req, res) => {
         await send({
           to: 'contact-occasionetgarantie@proton.me',
           subject: `[Admin] Demande de changement de nom de store - Ticket #${ticketNumber}`,
-          html: `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"></head><body style="margin:0;padding:0;font-family:Arial,sans-serif;background:#f8f9fc"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:40px 16px"><tr><td align="center"><table role="presentation" width="100%" style="max-width:480px;background:#fff;border-radius:12px;padding:32px"><tr><td><h1 style="font-size:18px;color:#1e293b;margin:0 0 8px">Demande de changement de nom de store</h1><p style="font-size:14px;color:#64748b;margin:0 0 16px">Ticket #${ticketNumber}</p><div style="margin-bottom:12px;padding:12px;background:#f0f1f5;border-radius:8px;font-size:13px;color:#64748b"><strong>Client :</strong> ${name.trim()}<br><strong>Email :</strong> ${userEmail}</div><div style="padding:16px;background:rgba(245,158,11,0.05);border:1px solid rgba(245,158,11,0.15);border-radius:8px;font-size:14px;color:#1e293b;line-height:1.6">${message.trim().replace(/\n/g, '<br>')}</div><p style="font-size:12px;color:#94a3b8;margin-top:16px">Connectez-vous sur le dashboard admin pour traiter cette demande.</p></td></tr></table></td></tr></table></body></html>`,
+          html: require('../emails').notification({
+            title: 'Demande de changement de nom de store',
+            intro: 'Nouvelle demande reçue via le support.',
+            rows: [
+              { label: 'Ticket', value: '#' + ticketNumber },
+              { label: 'Client', value: name.trim() },
+              { label: 'Email', value: userEmail },
+              { label: 'Message', value: message.trim() },
+            ],
+            badge: 'Support',
+            cta: { href: 'https://www.occasionetgarantie.store/admin/tickets', label: 'Traiter la demande' },
+          }),
         });
       } catch (emailErr) {
         console.error('Email notification to admin failed:', emailErr.message);
@@ -152,7 +163,16 @@ router.post('/reply/:ticketNumber', authenticate, adminOnly, async (req, res) =>
     await send({
       to: ticket.email,
       subject: `Re: Votre ticket #${ticket.ticket_number} - Occasion & Garantie`,
-      html: `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"></head><body style="margin:0;padding:0;font-family:Arial,sans-serif;background:#f8f9fc"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:40px 16px"><tr><td align="center"><table role="presentation" width="100%" style="max-width:480px;background:#fff;border-radius:12px;padding:32px"><tr><td><h1 style="font-size:18px;color:#1e293b;margin:0 0 8px">Reponse a votre ticket #${ticket.ticket_number}</h1><div style="margin-bottom:16px;padding:12px;background:#f0f1f5;border-radius:8px;font-size:13px;color:#64748b"><strong>Votre message :</strong><br>${ticket.message.replace(/\n/g, '<br>')}</div><div style="padding:16px;background:rgba(37,99,235,0.05);border:1px solid rgba(37,99,235,0.15);border-radius:8px;font-size:14px;color:#1e293b;line-height:1.6">${reply.replace(/\n/g, '<br>')}</div><p style="font-size:12px;color:#94a3b8;margin-top:16px">L equipe ${adminName} - Occasion & Garantie</p></td></tr></table></td></tr></table></body></html>`,
+      html: require('../emails').notification({
+        title: 'Réponse à votre ticket #' + ticket.ticket_number,
+        intro: 'Notre équipe vous a répondu.',
+        rows: [
+          { label: 'Votre message', value: ticket.message },
+          { label: 'Notre réponse', value: reply },
+        ],
+        note: 'L’équipe ' + adminName + ' — Occasion & Garantie',
+        cta: { href: 'https://www.occasionetgarantie.store', label: 'Visiter la marketplace' },
+      }),
     });
 
     res.json({ message: 'Reponse envoyee avec succes.' });

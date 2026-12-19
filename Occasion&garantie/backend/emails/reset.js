@@ -1,35 +1,29 @@
+const { layout, escapeHtml, pill, PRIMARY, PRIMARY_DARK, INK, MUTED } = require('./layout');
+
 function resetTemplate({ code, userName, resetLink }) {
   const fallbackUrl = resetLink || '#';
-  return `<!DOCTYPE html>
-<html lang="fr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f8f9fc">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8f9fc;padding:40px 16px">
-<tr><td align="center">
-<table role="presentation" width="100%" style="max-width:480px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.06)">
-<tr><td style="padding:32px 32px 0" align="center">
-<img src="https://www.occasionetgarantie.store/logo.png" alt="Occasion & Garantie" width="48" height="48" style="border-radius:12px">
-<h1 style="font-size:20px;font-weight:800;color:#1e293b;margin:16px 0 4px">Réinitialisation du mot de passe</h1>
-<p style="font-size:14px;color:#64748b;margin:0 0 24px">Bonjour ${userName ? userName : ''}, voici votre code</p>
-</td></tr>
-<tr><td style="padding:0 32px" align="center">
-<!-- Code box : large, selectable, one-tap copy on mobile -->
-<div style="background:rgba(245,158,11,0.10);border-radius:14px;padding:22px 16px;margin-bottom:16px;border:1px solid #f59e0b;user-select:all;-webkit-user-select:all">
-<span style="font-size:38px;font-weight:800;color:#d97706;letter-spacing:8px;font-family:monospace;display:inline-block;user-select:all;-webkit-user-select:all">${code}</span>
-</div>
-<p style="font-size:12px;color:#94a3b8;margin:0 0 20px">Appuyez longuement sur le code pour le copier — ou cliquez sur le bouton ci-dessous pour aller directement à la page.</p>
-<!-- CTA bouton avec token/code déjà saisi -->
-<a href="${fallbackUrl}" style="display:inline-block;padding:14px 28px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#000;text-decoration:none;border-radius:999px;font-size:15px;font-weight:800;box-shadow:0 8px 20px rgba(245,158,11,0.30)">Réinitialiser mon mot de passe →</a>
-<p style="font-size:12px;color:#64748b;line-height:1.6;margin:20px 0 0">Ce code expire dans 15 minutes.<br>Si vous n'avez pas demandé cette réinitialisation, ignorez cet email.</p>
-<p style="font-size:11px;color:#94a3b8;margin:16px 0 0;word-break:break-all">Lien direct: <a href="${fallbackUrl}" style="color:#d97706;word-break:break-all">${fallbackUrl}</a></p>
-</td></tr>
-<tr><td style="padding:24px 32px 32px" align="center">
-<p style="font-size:12px;color:#94a3b8;margin:0">Occasion & Garantie — Votre marché de confiance au Maroc</p>
-</td></tr>
-</table>
-</td></tr>
-</table>
-</body></html>`;
+  const body = `
+  <p style="margin:0 0 18px;font-size:15px;line-height:1.7;color:${INK};text-align:center">
+    Bonjour ${escapeHtml(userName || '')}, nous avons reçu une demande de réinitialisation pour votre mot de passe.
+  </p>
+  <div style="margin:0 auto 16px;max-width:320px;text-align:center;padding:24px 12px;background:rgba(147,197,114,0.10);border:1px solid ${PRIMARY};border-radius:16px;user-select:all;-webkit-user-select:all">
+    <span style="font-size:38px;line-height:1;font-weight:800;letter-spacing:8px;color:${PRIMARY_DARK};font-family:ui-monospace,SFMono-Regular,Menlo,monospace;user-select:all;-webkit-user-select:all">${escapeHtml(code)}</span>
+  </div>
+  <p style="margin:0 0 8px;font-size:13px;line-height:1.7;color:${MUTED};text-align:center">
+    Appuyez longuement sur le code pour le copier — ou utilisez le bouton ci-dessous.
+  </p>
+  <p style="margin:0;font-size:13px;line-height:1.7;color:${MUTED};text-align:center">
+    Ce code expire dans <strong>15 minutes</strong>. Si vous n'êtes pas à l'origine de cette demande, ignorez cet email : votre mot de passe restera inchangé.
+  </p>
+  <p style="margin:16px 0 0;font-size:11px;line-height:1.6;color:${MUTED};text-align:center;word-break:break-all">
+    Lien direct : <a href="${escapeHtml(fallbackUrl)}" style="color:${PRIMARY_DARK};word-break:break-all">${escapeHtml(fallbackUrl)}</a>
+  </p>`;
+  return layout({
+    title: 'Réinitialiser votre mot de passe',
+    preheader: 'Votre code de réinitialisation Occasion & Garantie',
+    body,
+    cta: { href: fallbackUrl, label: 'Réinitialiser mon mot de passe' },
+  });
 }
 
 module.exports = resetTemplate;

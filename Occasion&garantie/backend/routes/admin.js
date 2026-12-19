@@ -1233,4 +1233,36 @@ router.post('/seed', authenticate, adminOnly, async (req, res) => {
   }
 });
 
+// ---- Test d'envoi d'email (admin) — vérifie la configuration Resend ----
+router.post('/email/test', authenticate, adminOnly, async (req, res) => {
+  const to = String(req.body?.to || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+    return res.status(400).json({ message: 'Adresse email invalide.' });
+  }
+  if (!process.env.RESEND_API_KEY) {
+    return res.status(400).json({ message: 'RESEND_API_KEY non configurée sur Render.' });
+  }
+  try {
+    const { notification } = require('../emails');
+    await send({
+      to,
+      subject: 'Test email — Occasion & Garantie',
+      source: 'admin-test',
+      html: notification({
+        title: 'Email de test',
+        intro: 'Si vous recevez cet email, la configuration email de Occasion & Garantie fonctionne correctement.',
+        rows: [
+          { label: 'Service', value: 'Resend' },
+          { label: 'Date', value: new Date().toLocaleString('fr-FR') },
+        ],
+        badge: 'Test',
+        cta: { href: 'https://www.occasionetgarantie.store', label: 'Visiter la marketplace' },
+      }),
+    });
+    res.json({ message: `Email de test envoyé à ${to}.` });
+  } catch (e) {
+    res.status(500).json({ message: 'Envoi impossible: ' + e.message });
+  }
+});
+
 module.exports = router;
