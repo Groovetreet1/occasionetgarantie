@@ -136,21 +136,30 @@ export default function PremiumPopup({ open, onClose }) {
                 </div>
 
                 {request?.status === 'en_attente' && (
-                  <div style={{ background: 'rgba(147,197,114,0.12)', border: '1px solid rgba(147,197,114,0.4)', borderRadius: 10, padding: '10px 14px', margin: '4px 0 12px', fontSize: 13, color: 'var(--text-primary)' }}>
-                    ⏳ {t('common.premiumPending') || 'Votre demande Premium est en cours de traitement. Nous vous notifierons dès qu’elle sera traitée.'}
-                  </div>
+                  <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}
+                    style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'rgba(147,197,114,0.12)', border: '1px solid rgba(147,197,114,0.45)', borderRadius: 14, padding: '12px 14px', margin: '4px 0 14px', textAlign: 'left' }}>
+                    <motion.span animate={{ rotate: [0, 12, -12, 0] }} transition={{ repeat: Infinity, duration: 2.4 }} style={{ fontSize: 20, lineHeight: 1.2 }}>⏳</motion.span>
+                    <div style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--text-primary)' }}>
+                      <strong style={{ display: 'block', marginBottom: 2, color: '#5C8A43' }}>{t('common.premiumPendingTitle') || t('common.premiumPending')}</strong>
+                      {t('common.premiumPending')}
+                    </div>
+                  </motion.div>
                 )}
                 {request?.status === 'rejete' && (
-                  <div style={{ background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: 10, padding: '10px 14px', margin: '4px 0 12px', fontSize: 13, color: 'var(--text-primary)' }}>
-                    ❌ {t('common.premiumRejected') || 'Votre dernière demande a été refusée.'}
-                    {request.rejection_reason && <div style={{ color: 'var(--text-secondary)', marginTop: 4 }}>Motif : {request.rejection_reason}</div>}
-                  </div>
+                  <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}
+                    style={{ display: 'flex', alignItems: 'flex-start', gap: 10, background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: 14, padding: '12px 14px', margin: '4px 0 14px', textAlign: 'left' }}>
+                    <span style={{ fontSize: 20, lineHeight: 1.2 }}>❌</span>
+                    <div style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--text-primary)' }}>
+                      <strong style={{ display: 'block', marginBottom: 2, color: '#dc2626' }}>{t('common.premiumRejectedTitle')}</strong>
+                      {request.rejection_reason && <span style={{ color: 'var(--text-secondary)' }}>{t('common.reasonLabel')} : {request.rejection_reason}</span>}
+                    </div>
+                  </motion.div>
                 )}
                 {msg && <div className={`alert alert-${msg.type}`}>{msg.text}</div>}
 
                 <button className="form-submit" onClick={handleStart} disabled={loading}>
                   {loading ? t('common.loading') : (request?.status === 'en_attente'
-                    ? (t('common.premiumResend') || 'Relancer ma demande')
+                    ? t('common.premiumResend')
                     : t('common.goPremiumWithPrice', { amount: PREMIUM_AMOUNT }))}
                 </button>
               </div>
