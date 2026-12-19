@@ -10,28 +10,8 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: NODE_VERSION
-        value: "20"
+        value: 18
       - key: CLIENT_URL
         value: https://www.occasionetgarantie.store
-      - key: SITE_URL
-        value: https://www.occasionetgarantie.store
       - key: RESEND_API_KEY
-        sync: false
-      - key: DB_HOST
-        sync: false
-      - key: DB_PORT
-        value: "3306"
-      - key: DB_USER
-        sync: false
-      - key: DB_PASSWORD
-        sync: false
-      - key: DB_NAME
-        value: occasion_garantie
-      - key: DB_SSL
-        sync: false
-      - key: CLOUDINARY_CLOUD_NAME
-        sync: false
-      - key: CLOUDINARY_API_KEY
-        sync: false
-      - key: CLOUDINARY_API_SECRET
         sync: false

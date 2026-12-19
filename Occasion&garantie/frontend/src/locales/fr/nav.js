@@ -29,9 +29,5 @@
     empty: 'Aucun produit dans cette catégorie',
     toProducts: 'Vers les produits',
     themeTitle: 'Choisissez un fond',
-    referralBanner: 'Gagnez 100 crédits pour chaque inscription via votre lien de parrainage.',
-    referralCopy: 'Copier le lien',
-    referralCopied: 'Lien copié !',
-    referralCode: 'Code',
   },
 };

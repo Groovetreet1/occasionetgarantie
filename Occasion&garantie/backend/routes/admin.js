@@ -1,31 +1,13 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
-const multer = require('multer');
-const path = require('path');
 const router = express.Router();
 const pool = require('../config/db');
 const { authenticate, adminOnly } = require('../middleware/auth');
-const sms = require('../services/sms');
-const smsGateway = require('../services/smsGateway');
-const smsBulk = require('../services/smsBulk');
-const settings = require('../services/settings');
-const messageLogs = require('../services/messageLogs');
-const messagingReport = require('../services/messagingReport');
+const gomobile = require('../services/gomobile');
 const { send, creditConfirmed } = require('../emails');
 const { destroy: cloudDestroy, USE_CLOUDINARY } = require('../services/uploader');
 const fs = require('fs');
-
-const bulkUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: smsBulk.MAX_FILE_BYTES, files: 1 },
-});
-
-function receiveBulkFile(req, res) {
-  return new Promise((resolve, reject) => {
-    bulkUpload.single('file')(req, res, (err) => (err ? reject(err) : resolve()));
-  });
-}
 
 // ---- Monitoring stockage Oracle (collecteur host -> stats/system.json) ----
 router.get('/system/storage', authenticate, adminOnly, async (req, res) => {
@@ -49,171 +31,6 @@ router.get('/system/storage', authenticate, adminOnly, async (req, res) => {
     res.json({ host, db });
   } catch (err) {
     res.status(500).json({ message: 'Erreur serveur.' });
-  }
-});
-
-// ---- Passerelle SMS auto-hebergee (telephone Android + SIM) ----
-router.get('/sms/queue', authenticate, adminOnly, async (req, res) => {
-  try {
-    const [stats, recent] = await Promise.all([smsGateway.stats(), smsGateway.recent(50)]);
-    res.json({ provider: (process.env.SMS_PROVIDER || 'gomobile'), stats, recent });
-  } catch (err) {
-    res.status(500).json({ message: 'Erreur serveur.' });
-  }
-});
-
-// ---- Interrupteurs SMS / OTP ----
-router.get('/sms/settings', authenticate, adminOnly, async (req, res) => {
-  try {
-    const [smsEnabled, otpEnabled, stats] = await Promise.all([
-      sms.isSmsEnabled(),
-      sms.isOtpSmsEnabled(),
-      smsGateway.stats(),
-    ]);
-    res.json({
-      sms_enabled: smsEnabled,
-      otp_sms_enabled: otpEnabled,
-      provider: sms.provider(),
-      stats,
-    });
-  } catch (err) {
-    res.status(500).json({ message: 'Erreur serveur.' });
-  }
-});
-
-router.put('/sms/settings', authenticate, adminOnly, async (req, res) => {
-  try {
-    const body = req.body || {};
-    if (Object.prototype.hasOwnProperty.call(body, 'sms_enabled')) {
-      await settings.set('sms_enabled', body.sms_enabled ? '1' : '0');
-    }
-    if (Object.prototype.hasOwnProperty.call(body, 'otp_sms_enabled')) {
-      await settings.set('otp_sms_enabled', body.otp_sms_enabled ? '1' : '0');
-    }
-    const [smsEnabled, otpEnabled] = await Promise.all([sms.isSmsEnabled(), sms.isOtpSmsEnabled()]);
-    res.json({ message: 'Reglages enregistres.', sms_enabled: smsEnabled, otp_sms_enabled: otpEnabled });
-  } catch (err) {
-    res.status(500).json({ message: 'Erreur serveur.' });
-  }
-});
-
-router.post('/sms/test', authenticate, adminOnly, async (req, res) => {
-  try {
-    if ((process.env.SMS_PROVIDER || 'gomobile') !== 'gateway') {
-      return res.status(400).json({ message: 'SMS_PROVIDER n est pas configure sur "gateway".' });
-    }
-    if (!(await sms.isSmsEnabled())) {
-      return res.status(400).json({ message: 'Les SMS sont desactives (interrupteur global).' });
-    }
-    const phone = String(req.body.phone || '').trim();
-    const message = String(req.body.message || 'Test Occasion & Garantie').trim();
-    if (!phone) return res.status(400).json({ message: 'Numero de telephone requis.' });
-    const id = await smsGateway.enqueue(phone, sms.withBrand(message), 'admin-test');
-    res.json({ message: 'SMS mis en file. Le telephone le enverra dans quelques secondes.', id });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
-
-// ---- Envoi en masse depuis un fichier Excel / CSV ----
-router.post('/sms/bulk/parse', authenticate, adminOnly, async (req, res) => {
-  try {
-    await receiveBulkFile(req, res);
-    if (!req.file || !req.file.buffer || !req.file.buffer.length) {
-      return res.status(400).json({ message: 'Fichier requis.' });
-    }
-    const ext = path.extname(req.file.originalname || '').toLowerCase();
-    if (!['.xlsx', '.xls', '.csv'].includes(ext)) {
-      return res.status(400).json({ message: 'Format non supporte. Utilisez .xlsx, .xls ou .csv.' });
-    }
-    res.json(smsBulk.parse(req.file.buffer));
-  } catch (err) {
-    if (err && err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ message: 'Fichier trop volumineux (max 10 Mo).' });
-    }
-    res.status(400).json({ message: err.message || 'Impossible de lire le fichier.' });
-  }
-});
-
-router.post('/sms/bulk/send', authenticate, adminOnly, async (req, res) => {
-  try {
-    await receiveBulkFile(req, res);
-    if (!req.file || !req.file.buffer || !req.file.buffer.length) {
-      return res.status(400).json({ message: 'Fichier requis.' });
-    }
-    if (sms.provider() !== 'gateway') {
-      return res.status(400).json({ message: 'SMS_PROVIDER n est pas configure sur "gateway".' });
-    }
-    let variables;
-    try {
-      variables = JSON.parse(req.body.variables || '[]');
-    } catch {
-      return res.status(400).json({ message: 'Mapping des variables invalide.' });
-    }
-    const stats = await smsBulk.sendBulk({
-      buffer: req.file.buffer,
-      template: req.body.template,
-      phoneColumn: req.body.phoneColumn,
-      variables,
-      dedupe: req.body.dedupe === '1' || req.body.dedupe === 'true',
-    });
-    res.json(stats);
-  } catch (err) {
-    if (err && err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ message: 'Fichier trop volumineux (max 10 Mo).' });
-    }
-    res.status(400).json({ message: err.message || "Erreur lors de l'envoi." });
-  }
-});
-
-router.get('/sms/bulk/progress', authenticate, adminOnly, async (req, res) => {
-  try {
-    const campaign = smsBulkProgress(req.query);
-    res.json(await smsBulk.progress(campaign));
-  } catch (err) {
-    res.status(500).json({ message: 'Erreur serveur.' });
-  }
-});
-
-function smsBulkProgress(query) {
-  return {
-    startId: Number(query.startId) || 0,
-    endId: Number(query.endId) || 0,
-  };
-}
-
-// ---- Journal unifie SMS + emails ----
-router.get('/messaging/logs', authenticate, adminOnly, async (req, res) => {
-  try {
-    const days = messageLogs.clampDays(req.query.days);
-    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 200, 1), 500);
-    const [summary, entries] = await Promise.all([
-      messageLogs.summary(days),
-      messageLogs.unified(days, limit),
-    ]);
-    res.json({ days, summary, entries });
-  } catch (err) {
-    console.error('messaging logs error:', err.message);
-    res.status(500).json({ message: 'Erreur serveur.' });
-  }
-});
-
-router.get('/messaging/report.pdf', authenticate, adminOnly, async (req, res) => {
-  try {
-    const days = messageLogs.clampDays(req.query.days);
-    const [summary, entries] = await Promise.all([
-      messageLogs.summary(days),
-      messageLogs.unified(days, 500),
-    ]);
-    const doc = messagingReport.buildReport({ summary, entries, days, generatedAt: new Date() });
-    const filename = `occasion-garantie-rapport-sms-emails-${new Date().toISOString().slice(0, 10)}.pdf`;
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-    doc.pipe(res);
-    doc.end();
-  } catch (err) {
-    console.error('messaging report error:', err.message);
-    if (!res.headersSent) res.status(500).json({ message: 'Erreur serveur.' });
   }
 });
 
@@ -955,7 +772,7 @@ router.post('/vendor-logs/forgot', authenticate, adminOnly, async (req, res) => 
     let maskedTo = (admin.phone || '').replace(/\d(?=\d{2})/g, '*');
     try {
       if (!admin.phone) throw new Error('no admin phone');
-      await sms.sendOtp(admin.phone, `Occasion & Garantie : code de recuperation Journal vendeurs ${code}. Valable 5 min.`);
+      await gomobile.sendSms(admin.phone, `Code recuperation Journal vendeurs : ${code}. Valable 5 min.`);
     } catch (smsErr) {
       console.error('Vendor-logs reset SMS failed:', smsErr.message);
       sentVia = 'email';

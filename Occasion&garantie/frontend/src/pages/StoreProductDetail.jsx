@@ -95,10 +95,10 @@ export default function StoreProductDetail() {
   if (!product) return <div className="auth-page"><div className="empty-state"><div className="icon"><FiShoppingBag size={48} /></div><h2>{t('shop.notFound')}</h2><Link to="/boutique" className="btn btn-primary" style={{ marginTop: 16 }}><FiArrowLeft /> {t('shop.backToStore')}</Link></div></div>;
 
   return (
-    <section className="product-detail-section" style={{ paddingTop: 'calc(var(--nav-height) + 30px)' }}>
+    <section className="product-detail-section" style={{ paddingTop: '100px' }}>
       <div className="container">
         <Link to="/boutique" className="btn btn-ghost" style={{ marginBottom: '24px' }}><FiArrowLeft /> {t('shop.backToStore')}</Link>
-        <div style={{ background: 'rgba(147, 197, 114,0.08)', border: '1px solid rgba(147, 197, 114,0.2)', borderRadius: 12, padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 24, fontSize: 13, color: '#76A85A', fontWeight: 600 }}>
+        <div style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)', borderRadius: 12, padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 24, fontSize: 13, color: '#d97706', fontWeight: 600 }}>
           <FiShield size={16} /> {t('shop.storeBanner')}
         </div>
         <div className="product-detail-grid">

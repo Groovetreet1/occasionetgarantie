@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { FiShoppingBag, FiArrowUpRight, FiMapPin, FiShield, FiStar, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import { FiShoppingBag, FiArrowUpRight, FiMapPin, FiShield, FiStar } from 'react-icons/fi';
+import { TbChevronLeft, TbChevronRight } from 'react-icons/tb';
 import { useLanguage } from '../context/LanguageContext';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
 const toUrl = (img) => (img ? (img.startsWith('http') ? img : `${API_BASE}/uploads/${img}`) : null);
 
-export default function HomeProductCard({ product, index = 0, view = 'grid' }) {
+export default function HomeProductCard({ product, index = 0 }) {
   const { t } = useLanguage();
   const [photoIndex, setPhotoIndex] = useState(0);
 
@@ -53,14 +54,14 @@ export default function HomeProductCard({ product, index = 0, view = 'grid' }) {
       viewport={{ once: true, margin: '-30px' }}
       transition={{ duration: 0.38, delay: index * 0.045, ease: [0.22, 1, 0.36, 1] }}
     >
-      <Link to={detailLink} className={`product-card product-card-compact saas-preview-card ${view === 'list' ? 'product-card-list' : ''} ${isSold ? 'product-sold' : ''}`} style={{ borderRadius: 16, border: '1px solid var(--border-light)', overflow: 'hidden', ...(view === 'list' ? { display: 'flex', alignItems: 'stretch' } : {}) }}>
-        <div className="product-card-image" style={{ background: 'var(--bg-secondary)', position: 'relative', ...(view === 'list' ? { width: 150, maxWidth: 150, aspectRatio: '1 / 1', flexShrink: 0 } : {}) }}>
+      <Link to={detailLink} className={`product-card product-card-compact saas-preview-card ${isSold ? 'product-sold' : ''}`} style={{ borderRadius: 16, border: '1px solid var(--border-light)', overflow: 'hidden' }}>
+        <div className="product-card-image" style={{ background: 'var(--bg-secondary)', position: 'relative' }}>
           {discount > 0 && <span className="badge-discount" style={{ background: '#ef4444', color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 11, fontWeight: 800, top: 10, right: 10 }}>-{discount}%</span>}
           {isSold && <div className="product-sold-overlay" style={{ background: 'rgba(15,23,42,0.55)', backdropFilter: 'blur(2px)' }}>{t('home.sold')}</div>}
           {isPending && <span className="badge-pending" style={{ borderRadius: 999 }}>{t('home.reserved')}</span>}
           {isStore && <span className="badge-store" style={{ borderRadius: 999, background: 'var(--primary)', color: '#000' }}><FiStar size={10} style={{ verticalAlign: 'middle', marginRight: 4 }} />Officiel</span>}
           <span className="saas-preview-arrow" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-light)', boxShadow: '0 8px 20px rgba(0,0,0,0.08)' }}><FiArrowUpRight size={15} /></span>
-          <div className="product-card-img-wrap" style={{ padding: view === 'list' ? 10 : 16 }}>
+          <div className="product-card-img-wrap" style={{ padding: 16 }}>
             {currentImg ? (
               <img src={currentImg} alt={product.name} loading="lazy" style={{ transition: 'transform 0.5s' }} />
             ) : (
@@ -70,20 +71,20 @@ export default function HomeProductCard({ product, index = 0, view = 'grid' }) {
           {photos.length > 1 && (
             <>
               <button className="photo-nav-btn photo-prev" onClick={goPrev} aria-label={t('home.photoPrev')} style={{ width: 30, height: 30 }}>
-                <FiChevronLeft size={16} />
+                <TbChevronLeft size={16} />
               </button>
               <button className="photo-nav-btn photo-next" onClick={goNext} aria-label={t('home.photoNext')} style={{ width: 30, height: 30 }}>
-                <FiChevronRight size={16} />
+                <TbChevronRight size={16} />
               </button>
               <span className="photo-count" style={{ background: 'rgba(15,23,42,0.72)', backdropFilter: 'blur(6px)', border: '1px solid rgba(255,255,255,0.15)', fontSize: 11 }}>{photoIndex + 1}/{photos.length}</span>
             </>
           )}
         </div>
 
-        <div className="product-card-body" style={{ padding: view === 'list' ? '14px 16px' : '13px 14px 14px', ...(view === 'list' ? { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' } : {}) }}>
+        <div className="product-card-body" style={{ padding: '13px 14px 14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
             <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', color: 'var(--text-muted)' }}>{product.category || product.category_name || 'Smartphone'}</span>
-            <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: '#93C572' }}><FiStar size={11} style={{ fill: '#93C572', color: '#93C572' }} /> 4.8</span>
+            <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: '#f59e0b' }}><FiStar size={11} style={{ fill: '#f59e0b', color: '#f59e0b' }} /> 4.8</span>
           </div>
           <h3 className="product-card-title" style={{ fontSize: 14, lineHeight: 1.35, minHeight: 38, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{product.name}</h3>
           <div className="product-card-price-row" style={{ margin: '8px 0 10px', alignItems: 'baseline' }}>
