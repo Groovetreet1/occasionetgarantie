@@ -76,6 +76,21 @@ router.get('/status', authenticate, async (req, res) => {
   }
 });
 
+// Etat de la demande Premium de l'utilisateur connecte (pour le popup client)
+router.get('/me', authenticate, async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      'SELECT id, amount, status, rejection_reason, created_at FROM premium_payments WHERE user_id = ? ORDER BY id DESC LIMIT 1',
+      [req.user.id]
+    );
+    if (rows.length === 0) return res.json({ request: null });
+    res.json({ request: rows[0] });
+  } catch (e) {
+    if (e.errno === 1146 || e.code === 'ER_NO_SUCH_TABLE') return res.json({ request: null });
+    res.status(500).json({ message: 'Erreur serveur.' });
+  }
+});
+
 router.post('/initiate', authenticate, async (req, res) => {
   try {
     try {

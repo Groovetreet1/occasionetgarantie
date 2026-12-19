@@ -35,12 +35,14 @@ export default function PremiumPopup({ open, onClose }) {
   const [msg, setMsg] = useState(null);
   const [checkingPremium, setCheckingPremium] = useState(false);
   const [copiedField, setCopiedField] = useState(null);
+  const [request, setRequest] = useState(null);
 
   useEffect(() => {
     if (open) {
       setStep('info');
       setMsg(null);
       setCheckingPremium(true);
+      api.get('/premium/me').then(r => setRequest(r.data.request)).catch(() => setRequest(null));
       refreshUser().finally(() => setCheckingPremium(false));
     }
   }, [open]);
@@ -133,10 +135,23 @@ export default function PremiumPopup({ open, onClose }) {
                   <span className="premium-period">{t('common.perYear')}</span>
                 </div>
 
+                {request?.status === 'en_attente' && (
+                  <div style={{ background: 'rgba(147,197,114,0.12)', border: '1px solid rgba(147,197,114,0.4)', borderRadius: 10, padding: '10px 14px', margin: '4px 0 12px', fontSize: 13, color: 'var(--text-primary)' }}>
+                    ⏳ {t('common.premiumPending') || 'Votre demande Premium est en cours de traitement. Nous vous notifierons dès qu’elle sera traitée.'}
+                  </div>
+                )}
+                {request?.status === 'rejete' && (
+                  <div style={{ background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: 10, padding: '10px 14px', margin: '4px 0 12px', fontSize: 13, color: 'var(--text-primary)' }}>
+                    ❌ {t('common.premiumRejected') || 'Votre dernière demande a été refusée.'}
+                    {request.rejection_reason && <div style={{ color: 'var(--text-secondary)', marginTop: 4 }}>Motif : {request.rejection_reason}</div>}
+                  </div>
+                )}
                 {msg && <div className={`alert alert-${msg.type}`}>{msg.text}</div>}
 
                 <button className="form-submit" onClick={handleStart} disabled={loading}>
-                  {loading ? t('common.loading') : t('common.goPremiumWithPrice', { amount: PREMIUM_AMOUNT })}
+                  {loading ? t('common.loading') : (request?.status === 'en_attente'
+                    ? (t('common.premiumResend') || 'Relancer ma demande')
+                    : t('common.goPremiumWithPrice', { amount: PREMIUM_AMOUNT }))}
                 </button>
               </div>
             )}

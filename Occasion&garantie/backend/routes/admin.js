@@ -256,10 +256,29 @@ router.post('/clean-db', authenticate, adminOnly, async (req, res) => {
   }
 });
 
+// Notification in-app générique (cloche du compte utilisateur)
+async function notifyUser(userId, type, title, message, link) {
+  try {
+    await pool.query(
+      'CREATE TABLE IF NOT EXISTS notifications (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, type VARCHAR(50) DEFAULT \'general\', title VARCHAR(200) NOT NULL, message TEXT DEFAULT NULL, link VARCHAR(500) DEFAULT NULL, read_at TIMESTAMP NULL DEFAULT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4'
+    );
+    await pool.query(
+      'INSERT INTO notifications (user_id, type, title, message, link) VALUES (?, ?, ?, ?, ?)',
+      [userId, type, title, message, link || '/']
+    );
+  } catch (e) { console.error('Notification in-app failed:', e.message); }
+}
+
 router.delete('/premium-payments/:id', authenticate, adminOnly, async (req, res) => {
   try {
     const paymentId = Number(req.params.id);
+    const [[payment]] = await pool.query('SELECT user_id, status FROM premium_payments WHERE id = ?', [paymentId]);
     await pool.query('DELETE FROM premium_payments WHERE id = ?', [paymentId]);
+    if (payment && payment.status === 'en_attente') {
+      await notifyUser(payment.user_id, 'premium_update', 'Demande Premium annulée',
+        'Votre demande Premium en attente a été annulée par l’administration. Vous pouvez faire une nouvelle demande.',
+        '/');
+    }
     res.json({ message: 'Paiement supprime.' });
   } catch (err) {
     console.error('Delete premium error:', err.sqlMessage || err.message);
@@ -317,6 +336,9 @@ router.post('/premium-payments/:id/confirm', authenticate, adminOnly, async (req
       }
     } catch (notifErr) { console.error('Email failed:', notifErr.message); }
 
+    await notifyUser(payments[0].user_id, 'premium_approved', 'Premium activé ✅',
+      'Votre abonnement Premium est actif pour 1 an. Les publicités sont désactivées.', '/');
+
     res.json({ message: 'Premium confirme avec succes pour 1 an.' });
   } catch (err) {
     console.error('Confirm premium error:', err.sqlMessage || err.message, err.sql);
@@ -345,6 +367,9 @@ router.post('/premium-payments/:id/reject', authenticate, adminOnly, async (req,
         });
       }
     } catch (notifErr) { console.error('Email failed:', notifErr.message); }
+
+    await notifyUser(payments[0].user_id, 'premium_rejected', 'Demande Premium refusée',
+      `Votre demande Premium a été refusée. Motif : ${rejectionReason}`, '/');
 
     res.json({ message: 'Paiement rejete.', reason: rejectionReason });
   } catch (err) {
