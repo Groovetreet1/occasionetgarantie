@@ -9,8 +9,10 @@ const activePlayers = new Set();
 
 function fmt(s) {
   if (!Number.isFinite(s) || s < 0) return '0:00';
-  const m = Math.floor(s / 60);
-  const sec = Math.floor(s % 60);
+  // Arrondi au plus proche : 4,9s -> 0:05 (et non 0:04)
+  const rounded = Math.round(s);
+  const m = Math.floor(rounded / 60);
+  const sec = rounded % 60;
   return `${m}:${String(sec).padStart(2, '0')}`;
 }
 
@@ -26,9 +28,11 @@ export default function AudioPlayer({ src, duration, size = 'message' }) {
   const [error, setError] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
-  // Durée totale réelle de CE fichier : metadata audio en priorité,
-  // sinon la durée stockée en DB (fallback). Affichage en `x/X`.
-  const total = mediaDuration > 0 ? mediaDuration : (Number(duration) > 0 ? Number(duration) : 0);
+  // Durée totale : celle enregistrée à la capture (ou stockée en DB) fait foi.
+  // Les metadata du navigateur ne servent QUE si aucune durée n'a été fournie
+  // (elles sont souvent légèrement inférieures : 4,9s au lieu de 5s).
+  const stored = Number(duration) > 0 ? Math.round(Number(duration)) : 0;
+  const total = stored > 0 ? stored : (mediaDuration > 0 ? Math.round(mediaDuration) : 0);
 
   useEffect(() => {
     selfRef.current = { pause: () => { const a = audioRef.current; if (a && !a.paused) a.pause(); } };
@@ -47,7 +51,10 @@ export default function AudioPlayer({ src, duration, size = 'message' }) {
     const a = audioRef.current;
     if (!a) return;
     const onTime = () => setCurrent(a.currentTime || 0);
-    const onMeta = () => { if (Number.isFinite(a.duration) && a.duration > 0) setMediaDuration(a.duration); };
+    // N'utilise les metadata que si aucune durée n'a été fournie par l'appelant
+    const onMeta = () => {
+      if (!(Number(duration) > 0) && Number.isFinite(a.duration) && a.duration > 0) setMediaDuration(a.duration);
+    };
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
     const onEnded = () => { setPlaying(false); setCurrent(0); try { a.currentTime = 0; } catch {} };
@@ -59,7 +66,7 @@ export default function AudioPlayer({ src, duration, size = 'message' }) {
     a.addEventListener('pause', onPause);
     a.addEventListener('ended', onEnded);
     a.addEventListener('error', onError);
-    if (a.readyState >= 1 && Number.isFinite(a.duration) && a.duration > 0) setMediaDuration(a.duration);
+    if (!(Number(duration) > 0) && a.readyState >= 1 && Number.isFinite(a.duration) && a.duration > 0) setMediaDuration(a.duration);
     return () => {
       a.removeEventListener('timeupdate', onTime);
       a.removeEventListener('loadedmetadata', onMeta);
@@ -90,7 +97,7 @@ export default function AudioPlayer({ src, duration, size = 'message' }) {
     if (!a || !el) return;
     const rect = el.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-    const limit = mediaDuration > 0 ? mediaDuration : total;
+    const limit = total > 0 ? total : (mediaDuration > 0 ? mediaDuration : 0);
     if (limit > 0) {
       a.currentTime = ratio * limit;
       setCurrent(a.currentTime);

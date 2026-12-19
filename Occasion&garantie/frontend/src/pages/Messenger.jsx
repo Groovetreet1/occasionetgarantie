@@ -256,7 +256,8 @@ export default function Messenger() {
         const type = rec.mimeType || 'audio/webm';
         const blob = new Blob(recChunksRef.current, { type });
         // Durée réelle : calculée à l'arrêt, pas capturée au démarrage (recTime = 0).
-        const elapsed = Math.max(1, Math.min(60, Math.round((Date.now() - recordStartedAtRef.current) / 1000)));
+        // Arrondi au plafond : un enregistrement de 4,5s compte 5s (jamais moins).
+        const elapsed = Math.max(1, Math.min(60, Math.ceil((Date.now() - recordStartedAtRef.current) / 1000)));
         setRecordedBlob(blob);
         setRecordedUrl(URL.createObjectURL(blob));
         setRecordedDuration(elapsed);
