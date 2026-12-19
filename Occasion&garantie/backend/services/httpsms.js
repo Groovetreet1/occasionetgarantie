@@ -2,9 +2,15 @@
 // Utilise un telephone Android comme passerelle via l'API cloud https://api.httpsms.com.
 // Variables d'environnement :
 //   SMS_PROVIDER=httpsms
-//   HTTPSMS_API_KEY  -> cle API (https://httpsms.com/settings)
-//   HTTPSMS_FROM     -> numero du telephone Android au format international (ex: +2126XXXXXXXX)
+//   HTTPSMS_API_KEY         -> cle API (https://httpsms.com/settings)
+//   HTTPSMS_FROM            -> numero du telephone Android au format international (ex: +2126XXXXXXXX)
+//   HTTPSMS_ENCRYPTION_KEY  -> secret partage avec l'app Android (chiffrement AES-256 de bout en bout)
+//
+// Quand HTTPSMS_ENCRYPTION_KEY est definie, le contenu est chiffre COTE SERVEUR avant
+// l'appel API et `encrypted: true` est envoye : les logs httpSMS ne voient que du ciphertext.
+// La cle doit etre identique dans l'app Android (App Settings > Encryption Key).
 const API_URL = process.env.HTTPSMS_API_URL || 'https://api.httpsms.com/v1';
+const cipher = require('./smsCipher');
 
 function getApiKey() {
   const key = process.env.HTTPSMS_API_KEY;
@@ -31,6 +37,12 @@ function normalizePhone(phone) {
 async function sendSms(phone, message) {
   const to = normalizePhone(phone);
   const from = getFrom();
+  // Chiffrement de bout en bout : seul le ciphertext transite par l'API httpSMS.
+  const encrypted = cipher.isConfigured();
+  const content = encrypted
+    ? cipher.encrypt(message, process.env.HTTPSMS_ENCRYPTION_KEY)
+    : String(message || '');
+
   const res = await fetch(`${API_URL}/messages/send`, {
     method: 'POST',
     headers: {
@@ -38,7 +50,7 @@ async function sendSms(phone, message) {
       'Accept': 'application/json',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ from, to, content: String(message || '') }),
+    body: JSON.stringify({ from, to, content, encrypted }),
   });
   const text = await res.text();
   let data;
@@ -53,4 +65,4 @@ async function sendSms(phone, message) {
   return data;
 }
 
-module.exports = { sendSms, normalizePhone };
+module.exports = { sendSms, normalizePhone, cipher };

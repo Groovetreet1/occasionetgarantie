@@ -99,17 +99,15 @@ router.put('/sms/settings', authenticate, adminOnly, async (req, res) => {
 
 router.post('/sms/test', authenticate, adminOnly, async (req, res) => {
   try {
-    if ((process.env.SMS_PROVIDER || 'gomobile') !== 'gateway') {
-      return res.status(400).json({ message: 'SMS_PROVIDER n est pas configure sur "gateway".' });
-    }
     if (!(await sms.isSmsEnabled())) {
       return res.status(400).json({ message: 'Les SMS sont desactives (interrupteur global).' });
     }
     const phone = String(req.body.phone || '').trim();
     const message = String(req.body.message || 'Test Occasion & Garantie').trim();
     if (!phone) return res.status(400).json({ message: 'Numero de telephone requis.' });
-    const id = await smsGateway.enqueue(phone, sms.withBrand(message), 'admin-test');
-    res.json({ message: 'SMS mis en file. Le telephone le enverra dans quelques secondes.', id });
+    // Utilise la facade : fonctionne avec gateway, gomobile ET httpsms.
+    const result = await sms.sendSms(phone, message, { source: 'admin-test' });
+    res.json({ message: 'SMS envoye.', provider: sms.provider(), result });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
