@@ -7,6 +7,7 @@ import api from '../api/axios';
 import HomeProductCard from '../components/HomeProductCard';
 import GoMobileFadeBar from '../components/GoMobileFadeBar';
 import { useLanguage } from '../context/LanguageContext';
+import { imgSrc } from '../utils/image';
 import usePageMeta from '../utils/usePageMeta';
 
 const STATE_LABELS = {
@@ -192,7 +193,7 @@ export default function Products() {
               {storeProducts.slice(0, 6).map(p => (
                 <Link key={p.id} to={`/boutique/${p.slug}`} className="saas-preview-card" style={{ textDecoration: 'none', background: 'var(--bg-card)', borderRadius: 14, overflow: 'hidden', border: '1px solid var(--border-light)', display: 'block' }}>
                   <div style={{ aspectRatio: '1/1', background: 'var(--bg-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }}>
-                    {p.image ? <img src={p.image} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <FiShoppingBag size={32} style={{ opacity: 0.2 }} />}
+                    {p.image ? <img src={imgSrc(p.image, 600)} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <FiShoppingBag size={32} style={{ opacity: 0.2 }} />}
                   </div>
                   <div style={{ padding: 12 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: 1.3 }}>{p.name}</div>

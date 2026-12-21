@@ -11,6 +11,7 @@ import GoMobileTicker from '../components/GoMobileTicker';
 import GoMobileFadeBar from '../components/GoMobileFadeBar';
 import HeroSlider from '../components/HeroSlider';
 import { useLanguage } from '../context/LanguageContext';
+import { imgSrc } from '../utils/image';
 import usePageMeta from '../utils/usePageMeta';
 
 const fadeUp = { hidden: { opacity: 0, y: 28 }, show: { opacity: 1, y: 0, transition: { duration: 0.52, ease: [0.22, 1, 0.36, 1] } } };
@@ -207,7 +208,7 @@ export default function Home() {
                 {storeProducts.map(p => (
                   <Link key={p.id} to={`/boutique/${p.slug}`} className="product-card saas-preview-card" style={{ textDecoration: 'none', borderRadius: 16 }}>
                     <div className="product-card-image" style={{ position: 'relative', background: 'var(--bg-secondary)', aspectRatio: '1/1' }}>
-                      {p.image ? <img src={p.image} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'contain', padding: 18 }} /> : <FiShoppingBag size={48} style={{ opacity: 0.15 }} />}
+                      {p.image ? <img src={imgSrc(p.image, 600)} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'contain', padding: 18 }} /> : <FiShoppingBag size={48} style={{ opacity: 0.15 }} />}
                       <span style={{ position: 'absolute', top: 10, right: 10, background: 'var(--primary)', color: '#000', fontSize: 10, fontWeight: 800, padding: '4px 10px', borderRadius: 999, display: 'inline-flex', alignItems: 'center', gap: 4 }}><FiStar size={10} /> {t('home.officialBadge')}</span>
                       <span className="saas-preview-arrow"><FiArrowRight size={14} /></span>
                     </div>

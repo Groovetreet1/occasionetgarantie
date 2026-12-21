@@ -252,7 +252,16 @@ router.put('/:id', authenticate, async (req, res) => {
     if (req.user.role !== 'admin' && rows[0].seller_id !== req.user.id) {
       return res.status(403).json({ message: 'Vous ne pouvez modifier que vos propres produits.' });
     }
-    const { name, slug, description, price, old_price, category_id, brand, state, warranty, stock, featured, image, gallery, specs, status, ville, product_type } = req.body;
+    const { name, slug, description, price, old_price, category_id, brand, state, warranty, stock, featured, specs, status, ville, product_type } = req.body;
+    let finalImage = req.body.image;
+    let finalGallery = req.body.gallery;
+    // Si aucune nouvelle image n'est envoyee, on GARDE l'image existante
+    // (le disque de Render est ephemeraire : ne pas l'ecraser avec null).
+    if (finalImage === undefined || finalImage === null || finalImage === '') {
+      const [[current]] = await pool.query('SELECT image, gallery FROM products WHERE id = ?', [req.params.id]);
+      finalImage = current?.image || null;
+      if (finalGallery === undefined) finalGallery = current?.gallery || null;
+    }
     if (category_id) {
       const catError = await validateCategory(category_id);
       if (catError) return res.status(400).json({ message: catError });
@@ -261,7 +270,7 @@ router.put('/:id', authenticate, async (req, res) => {
     const ptype = req.user.role === 'admin' && product_type === 'store' ? 'store' : 'vendor';
     await pool.query(
       `UPDATE products SET name=?, slug=?, description=?, price=?, old_price=?, category_id=?, brand=?, state=?, warranty=?, stock=?, featured=?, image=?, gallery=?, specs=?, status=?, ville=?, product_type=? WHERE id = ?`,
-      [name, slug, description, price, old_price || null, category_id || null, brand || null, state || 'tres_bon', warranty || '6 mois', stock || 1, featured || false, image || null, gallery ? JSON.stringify(gallery) : null, specs ? JSON.stringify(specs) : null, status || 'disponible', ville || null, ptype, req.params.id]
+      [name, slug, description, price, old_price || null, category_id || null, brand || null, state || 'tres_bon', warranty || '6 mois', stock || 1, featured || false, finalImage || null, finalGallery ? JSON.stringify(finalGallery) : null, specs ? JSON.stringify(specs) : null, status || 'disponible', ville || null, ptype, req.params.id]
     );
     res.json({ message: 'Produit mis à jour.' });
   } catch (err) {

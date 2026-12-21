@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { FiArrowLeft, FiShoppingBag, FiChevronRight, FiShield, FiStar } from 'react-icons/fi';
 import api from '../api/axios';
 import { useLanguage } from '../context/LanguageContext';
+import { imgSrc } from '../utils/image';
 import usePageMeta from '../utils/usePageMeta';
 
 const stateLabels = { neuf: 'products.stateNeuf', comme_neuf: 'products.stateCommeNeuf', tres_bon: 'products.stateTresBon', bon: 'products.stateBon', acceptable: 'products.stateAcceptableFull' };
@@ -47,7 +48,7 @@ export default function StorePage() {
             {products.map(p => (
               <Link key={p.id} to={`/boutique/${p.slug}`} className="product-card saas-preview-card" style={{ textDecoration: 'none', borderRadius: 16, border: '1px solid var(--border-light)', overflow: 'hidden' }}>
                 <div className="product-card-image" style={{ position: 'relative', background: 'var(--bg-secondary)', aspectRatio: '1/1', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', padding: 12 }}>
-                  {p.image ? <img src={p.image} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <FiShoppingBag size={48} style={{ opacity: 0.15 }} />}
+                  {p.image ? <img src={imgSrc(p.image, 600)} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <FiShoppingBag size={48} style={{ opacity: 0.15 }} />}
                   <span style={{ position: 'absolute', top: 10, left: 10, background: 'var(--bg-card)', border: '1px solid var(--border-light)', color: 'var(--text-secondary)', fontSize: 10, fontWeight: 700, padding: '4px 8px', borderRadius: 999 }}>{p.category_name}</span>
                   {!!p.featured && <span style={{ position: 'absolute', top: 10, right: 10, background: '#76A85A', color: '#fff', fontSize: 10, fontWeight: 800, padding: '4px 10px', borderRadius: 999, display: 'inline-flex', alignItems: 'center', gap: 4 }}><FiStar size={10} /> {t('shop.official')}</span>}
                   <span className="saas-preview-arrow"><FiChevronRight size={14} /></span>

@@ -1,6 +1,7 @@
 const cloudinary = require('cloudinary').v2;
 const fs = require('fs');
 const path = require('path');
+const { toWebp, bufferToWebp } = require('./webp');
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -14,25 +15,29 @@ if (USE_CLOUDINARY) console.log('[Uploader] Using Cloudinary storage');
 else console.log('[Uploader] Cloudinary not configured, using local disk');
 
 async function upload(filePath, folder = '') {
+  // Convert to WebP first (lighter images => faster pages)
+  const finalPath = await toWebp(filePath);
   if (USE_CLOUDINARY) {
     try {
-      const result = await cloudinary.uploader.upload(filePath, {
+      const result = await cloudinary.uploader.upload(finalPath, {
         folder: `occasionetgarantie/${folder}`,
         resource_type: 'image',
       });
-      try { fs.unlinkSync(filePath); } catch {}
+      try { fs.unlinkSync(finalPath); } catch {}
       console.log(`[Uploader] Cloudinary success: ${result.secure_url}`);
       return { url: result.secure_url, public_id: result.public_id };
     } catch (cloudErr) {
       console.error(`[Uploader] Cloudinary failed, falling back to local: ${cloudErr.message}`);
     }
   }
-  const filename = path.basename(filePath);
-  console.log(`[Uploader] Local save: ${filename}`);
+  const filename = path.basename(finalPath);
+  console.log(`[Uploader] Local save (WebP): ${filename}`);
   return { url: filename, public_id: null };
 }
 
 async function uploadBuffer(buffer, filename, folder = '') {
+  const webpBuffer = await bufferToWebp(buffer);
+  const finalName = path.basename(filename, path.extname(filename)) + '.webp';
   if (USE_CLOUDINARY) {
     try {
       return await new Promise((resolve, reject) => {
@@ -43,17 +48,17 @@ async function uploadBuffer(buffer, filename, folder = '') {
             resolve({ url: result.secure_url, public_id: result.public_id });
           }
         );
-        stream.end(buffer);
+        stream.end(webpBuffer);
       });
     } catch (cloudErr) {
       console.error(`[Uploader] Cloudinary stream failed, falling back to local: ${cloudErr.message}`);
     }
   }
-  const filePath = path.join(__dirname, '..', 'uploads', folder, filename);
+  const filePath = path.join(__dirname, '..', 'uploads', folder, finalName);
   const dir = path.dirname(filePath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(filePath, buffer);
-  return { url: filename, public_id: null };
+  fs.writeFileSync(filePath, webpBuffer);
+  return { url: finalName, public_id: null };
 }
 
 async function uploadAudio(filePath, folder = 'chat') {

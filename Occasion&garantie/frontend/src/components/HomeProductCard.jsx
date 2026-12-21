@@ -3,10 +3,9 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { FiShoppingBag, FiArrowUpRight, FiMapPin, FiShield, FiStar, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { useLanguage } from '../context/LanguageContext';
+import { imgSrc } from '../utils/image';
 
-const API_BASE = import.meta.env.VITE_API_URL || '';
-
-const toUrl = (img) => (img ? (img.startsWith('http') ? img : `${API_BASE}/uploads/${img}`) : null);
+const toUrl = (img) => imgSrc(img, 700);
 
 export default function HomeProductCard({ product, index = 0, view = 'grid' }) {
   const { t } = useLanguage();

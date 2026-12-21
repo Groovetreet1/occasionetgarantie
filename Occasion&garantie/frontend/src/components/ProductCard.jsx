@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { FiShoppingBag, FiUser, FiShield, FiStar, FiMapPin } from 'react-icons/fi';
 import { useLanguage } from '../context/LanguageContext';
+import { imgSrc } from '../utils/image';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -15,7 +16,7 @@ export default function ProductCard({ product, index = 0 }) {
   const formatPrice = (p) =>
     new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'MAD' })
       .format(p).replace('MAD', '').trim() + ' DH';
-  const imgUrl = product.image ? (product.image.startsWith('http') ? product.image : `${API_BASE}/uploads/${product.image}`) : null;
+  const imgUrl = product.image ? imgSrc(product.image, 600) : null;
   const discount = product.old_price && product.old_price > product.price
     ? Math.round((1 - product.price / product.old_price) * 100) : 0;
   const isSold = product.status === 'vendu';

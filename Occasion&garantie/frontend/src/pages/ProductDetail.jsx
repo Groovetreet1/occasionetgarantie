@@ -4,6 +4,7 @@ import { FiArrowLeft, FiShoppingBag, FiShield, FiCheck, FiMonitor, FiCpu, FiHard
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { imgSrc } from '../utils/image';
 import SellerRating from '../components/SellerRating';
 import usePageMeta, { formatDh } from '../utils/usePageMeta';
 
@@ -213,7 +214,7 @@ export default function ProductDetail() {
         {similar.map(p => (
           <Link key={p.id} to={`/products/${p.slug}`} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '8px', borderRadius: 10, background: 'var(--bg-secondary)', textDecoration: 'none', color: 'var(--text)', border: '1px solid transparent', transition: 'all .2s' }} onMouseOver={(e) => e.currentTarget.style.borderColor = 'var(--primary)'} onMouseOut={(e) => e.currentTarget.style.borderColor = 'transparent'}>
             <div style={{ width: 56, height: 56, borderRadius: 8, overflow: 'hidden', flexShrink: 0, background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              {p.image ? <img src={p.image.startsWith('http') ? p.image : `${API_BASE}/uploads/${p.image}`} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <FiShoppingBag size={22} style={{ opacity: 0.2 }} />}
+              {p.image ? <img src={imgSrc(p.image, 600)} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <FiShoppingBag size={22} style={{ opacity: 0.2 }} />}
             </div>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
@@ -240,7 +241,7 @@ export default function ProductDetail() {
             <div>
               <div className="product-detail-image" style={{ cursor: allImages.length > 0 ? 'pointer' : 'default' }} onClick={() => allImages.length > 0 && openLightbox(0)}>
                 {product.image ? (
-                  <img src={product.image.startsWith('http') ? product.image : `${API_BASE}/uploads/${product.image}`} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                  <img src={imgSrc(product.image, 1200)} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                 ) : (
                   <FiShoppingBag size={80} style={{ opacity: 0.15 }} />
                 )}
@@ -249,7 +250,7 @@ export default function ProductDetail() {
                 <div className="product-detail-thumbs">
                   {allImages.slice(0, 3).map((img, i) => (
                     <div key={i} onClick={() => openLightbox(i)} className={`product-detail-thumb${i === 0 ? ' active' : ''}`}>
-                      <img src={img.startsWith('http') ? img : `${API_BASE}/uploads/${img}`} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <img src={imgSrc(img, 1200)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       {allImages.length > 3 && i === 2 && (
                         <div className="product-detail-thumb-more">+{allImages.length - 3}</div>
                       )}
@@ -464,7 +465,7 @@ export default function ProductDetail() {
           <button className="lightbox-close" onClick={closeLightbox}><FiX size={24} /></button>
           <button className="lightbox-nav lightbox-prev" onClick={(e) => { e.stopPropagation(); prevImage(); }}><FiChevronLeft size={28} /></button>
           <div className="lightbox-content" onClick={(e) => e.stopPropagation()}>
-            <img src={allImages[lightboxIndex].startsWith('http') ? allImages[lightboxIndex] : `${API_BASE}/uploads/${allImages[lightboxIndex]}`} alt="" style={{ maxWidth: '90vw', maxHeight: '85vh', borderRadius: '12px', objectFit: 'contain' }} />
+            <img src={imgSrc(allImages[lightboxIndex], 1600)} alt="" style={{ maxWidth: '90vw', maxHeight: '85vh', borderRadius: '12px', objectFit: 'contain' }} />
           </div>
           <button className="lightbox-nav lightbox-next" onClick={(e) => { e.stopPropagation(); nextImage(); }}><FiChevronRight size={28} /></button>
           <div className="lightbox-counter">{lightboxIndex + 1} / {allImages.length}</div>
